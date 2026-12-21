@@ -13,12 +13,12 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +58,11 @@ val MODULES = listOf(
     Mod("battery", "Battery", "Koruma · hızlı şarj", Icons.Rounded.BatteryChargingFull),
     Mod("guard", "Guardians", "Thermal + Memory Guardian", Icons.Rounded.Thermostat),
     Mod("multi", "MultiStar · NavStar", "Çoklu pencere · gezinme çubuğu", Icons.Rounded.VerticalSplit),
+    Mod("notif", "Bildirim grupları", "Uygulama başına ayrı / gruplu", Icons.Rounded.ViewAgenda),
+    Mod("volpanel", "Ses paneli", "Kendi panelin: yer · renk · boyut", Icons.Rounded.VolumeUp),
+    Mod("icons", "İkon · panel dizilimi", "Hızlı panel · durum çubuğu sırası", Icons.Rounded.DragIndicator),
+    Mod("lock", "Kilit ekranı", "AOD · kilit · operatör adı", Icons.Rounded.Lock),
+    Mod("power", "Güç menüsü", "Düğme ekle · çıkar · sırala", Icons.Rounded.PowerSettingsNew),
     Mod("lsposed", "LSPosed", "One UI hook'ları (OneUIX tarzı)", Icons.Rounded.Extension),
     Mod("backup", "Yedek · geri dön", "Sistem ayarları anlık görüntüsü", Icons.Rounded.Restore),
     Mod("routines", "Routines+", "Saat · uygulama · şarj → makro", Icons.Rounded.AutoMode),
@@ -80,7 +86,7 @@ class MainActivity : ComponentActivity() {
             }
             ATheme(dark) {
                 var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false)) }
-                var splash by remember { mutableStateOf(true) }
+                var splash by rememberSaveable { mutableStateOf(true) }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     DotGrid(Modifier.fillMaxSize())
                     AnimatedContent(
@@ -93,6 +99,7 @@ class MainActivity : ComponentActivity() {
                             else -> App(dark) { dark = it; prefs.edit().putBoolean("dark", it).apply() }
                         }
                     }
+                    GuardDialog()
                 }
             }
         }
@@ -189,7 +196,10 @@ fun Onboarding(finish: () -> Unit) {
 // ───────────────────────── APP SHELL ─────────────────────────
 @Composable
 fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
-    var screen by rememberSaveable { mutableStateOf("home") }
+    val ctx = LocalContext.current
+    var screen by rememberSaveable { mutableStateOf(Rules.str(ctx, "last_screen", "home").takeIf { id -> id == "home" || MODULES.any { it.id == id } } ?: "home") }
+    LaunchedEffect(screen) { Rules.setStr(ctx, "last_screen", screen) }
+    val holder = rememberSaveableStateHolder()
     var root by remember { mutableStateOf(Root.available) }
     LaunchedEffect(Unit) { if (root == null) root = Root.check() }
     BackHandler(screen != "home") { screen = "home" }
@@ -202,40 +212,45 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
             (fadeIn(tween(260)) + scaleIn(initialScale = 0.96f)) togetherWith
                 (slideOutHorizontally(tween(260)) { it / 4 } + fadeOut(tween(200)))
     }, label = "nav") { s ->
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        holder.SaveableStateProvider(s) { Column(Modifier.fillMaxSize().statusBarsPadding()) {
             if (s == "home") Home(root, dark, setDark) { screen = it }
             else {
                 val m = MODULES.first { it.id == s }
                 Header(m, onBack = { screen = "home" })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (s) {
-                        "display" -> Page { DisplayScreen() }
+                        "display" -> Page(s) { DisplayScreen() }
                         "rules" -> RulesScreen()
-                        "sound" -> Page { SoundScreen() }
+                        "sound" -> Page(s) { SoundScreen() }
                         "appvol" -> AppVolumeScreen()
-                        "camera" -> Page { CameraScreen() }
-                        "quick" -> Page { QuickScreen() }
-                        "regi" -> Page { RegiScreen() }
+                        "camera" -> Page(s) { CameraScreen() }
+                        "quick" -> Page(s) { QuickScreen() }
+                        "regi" -> Page(s) { RegiScreen() }
                         "theme" -> ThemeScreen()
                         "apps" -> AppsScreen()
-                        "battery" -> Page { BatteryScreen() }
+                        "battery" -> Page(s) { BatteryScreen() }
                         "shell" -> ShellScreen()
-                        "guard" -> Page { ThermalSection(); MemorySection() }
-                        "multi" -> Page { MultiNavSection() }
-                        "lsposed" -> Page { LsposedScreen() }
-                        "backup" -> Page { BackupScreen() }
-                        "routines" -> Page { RoutinesScreen() }
+                        "guard" -> Page(s) { ThermalSection(); MemorySection() }
+                        "multi" -> Page(s) { MultiNavSection() }
+                        "lsposed" -> Page(s) { LsposedScreen() }
+                        "backup" -> Page(s) { BackupScreen() }
+                        "routines" -> Page(s) { RoutinesScreen() }
                         "import" -> ImportScreen()
+                        "notif" -> NotifGroupScreen()
+                        "volpanel" -> Page(s) { VolumePanelScreen() }
+                        "icons" -> Page(s) { IconLayoutScreen() }
+                        "lock" -> Page(s) { LockScreen() }
+                        "power" -> Page(s) { PowerMenuScreen() }
                     }
                 }
             }
-        }
+        } }
     }
 }
 
 @Composable
-fun Page(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+fun Page(key: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberKeptScroll(key)).padding(horizontal = 16.dp)) {
         content()
         Spacer(Modifier.navigationBarsPadding().height(48.dp))
     }
@@ -275,6 +290,7 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
     }
 
     LazyVerticalGrid(
+        state = rememberKeptGrid("home"),
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -329,7 +345,8 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickTile(Icons.Rounded.Contrast, tr("Perde"), curtain, Modifier.weight(1f)) { curtain = !curtain; AService.setCurtain(curtain) }
                     QuickTile(Icons.Rounded.WbSunny, tr("Açık tut"), keep, Modifier.weight(1f)) { keep = !keep; Rules.setFlag(ctx, "keep_on_global", keep); AService.instance?.keepOn(keep) }
-                    QuickTile(Icons.Rounded.RestartAlt, "SysUI", false, Modifier.weight(1f)) { su("pkill -f com.android.systemui") }
+                    QuickTile(Icons.Rounded.RestartAlt, "One UI", false, Modifier.weight(1f)) { su(REFRESH_ONEUI) }
+                    QuickTile(Icons.Rounded.Healing, tr("Kurtar"), false, Modifier.weight(1f)) { curtain = false; AService.setCurtain(false); su(PANIC_CMD) }
                     QuickTile(Icons.Rounded.Screenshot, tr("Görüntü"), false, Modifier.weight(1f)) { su("sleep 1; input keyevent 120") }
                 }
                 Label(tr("Modüller"))
@@ -337,15 +354,18 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
         }
         if (q.isBlank()) itemsIndexed(MODULES) { i, m ->
             val a by animateFloatAsState(if (shown) 1f else 0f, tween(380, delayMillis = 40 * i), label = "in")
+            val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            val down by src.collectIsPressedAsState()
+            val zoom by animateFloatAsState(if (down) 0.95f else 1f, spring(dampingRatio = 0.55f), label = "card")
             Column(
                 Modifier
-                    .graphicsLayer { alpha = a; translationY = (1 - a) * 40f }
+                    .graphicsLayer { alpha = a; translationY = (1 - a) * 40f; scaleX = zoom; scaleY = zoom }
                     .fillMaxWidth()
                     .height(150.dp)
                     .clip(RoundedCornerShape(26.dp))
                     .background(cs.surfaceContainer)
                     .border(1.dp, cs.outline, RoundedCornerShape(26.dp))
-                    .clickable { open(m.id) }
+                    .clickable(src, androidx.compose.foundation.LocalIndication.current) { open(m.id) }
                     .padding(16.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -366,9 +386,12 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
 fun QuickTile(icon: ImageVector, label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (on) NRed else cs.surfaceContainer, label = "qt")
+    val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    val press by animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.5f), label = "press")
     Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(bg).border(1.dp, if (on) NRed else cs.outline, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick).padding(vertical = 14.dp),
+        modifier.scale(press).clip(RoundedCornerShape(20.dp)).background(bg).border(1.dp, if (on) NRed else cs.outline, RoundedCornerShape(20.dp))
+            .clickable(touch, androidx.compose.foundation.LocalIndication.current, onClick = onClick).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, label, tint = if (on) Color.White else cs.onSurface)

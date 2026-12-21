@@ -22,6 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 import kotlin.concurrent.thread
+import kotlinx.coroutines.launch
 
 /**
  * Routines+ karşılığı: Samsung Rutinler olmadan çalışan basit rutin motoru.
@@ -108,6 +109,7 @@ fun RoutinesScreen() {
             }
         }
     }
+    SamsungRoutinesSection()
     edit?.let { r ->
         RoutineEditor(r, onSave = { nr -> list = list.filter { it.id != nr.id } + nr; RoutineStore.save(ctx, list); edit = null },
             onDelete = { list = list.filter { it.id != r.id }; RoutineStore.save(ctx, list); edit = null }, onDismiss = { edit = null })
@@ -161,4 +163,42 @@ fun RoutineEditor(init: Routine, onSave: (Routine) -> Unit, onDelete: () -> Unit
         confirmButton = { TextButton({ onSave(r) }) { Text(tr("KAYDET"), color = NRed, fontFamily = Mono) } },
         dismissButton = { TextButton(onDelete) { Text(if (L.en) "DELETE" else "SİL", color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } },
     )
+}
+
+private const val SAMSUNG_ROUTINES = "com.samsung.android.app.routines"
+
+object RoutineCache { @Volatile var found: List<Pair<String, String>>? = null }
+
+/** Samsung Modlar ve Rutinler veritabanından rutin adları (salt okunur). */
+@Composable
+fun SamsungRoutinesSection() {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var list by remember { mutableStateOf(RoutineCache.found) }
+    var busy by remember { mutableStateOf(false) }
+    var raw by remember { mutableStateOf(false) }
+    Label("Samsung rutinlerim")
+    NCard {
+        Hint(tr("Telefondaki Modlar ve Rutinler kayıtlarını root ile okur. Yalnızca gösterir, değiştirmez."))
+        NButton(if (busy) "Taranıyor…" else "Rutinlerimi göster", Modifier.fillMaxWidth()) {
+            if (!busy) scope.launch {
+                busy = true
+                val rows = runCatching { scanSamsung(ctx, listOf(SAMSUNG_ROUTINES to "Routines")) }.getOrNull()
+                    ?.flatMap { it.prefs }.orEmpty().filter { it.type == "db" }
+                val nameRe = Regex("(?:^| · )(?:[a-z_]*name|title)=([^·]+)", RegexOption.IGNORE_CASE)
+                list = rows.filter { it.file.contains("routine", true) || it.file.contains("mode", true) }.mapNotNull { p ->
+                    val name = if (p.key.startsWith("#")) nameRe.find(p.value)?.groupValues?.get(1)?.trim() else p.key
+                    name?.takeIf { it.isNotBlank() && it != "∅" }?.let { it to (p.file.substringAfter('/') + " · " + p.value) }
+                }.distinctBy { it.first }
+                RoutineCache.found = list
+                busy = false
+            }
+        }
+        list?.let { l ->
+            Spacer(Modifier.height(8.dp))
+            if (l.isEmpty()) Hint(tr("Rutin adı bulunamadı. Samsung'un veritabanı bu sürümde farklı ya da şifreli olabilir."))
+            l.forEach { (n, d) -> SettingRow(n, if (raw) d else null, Icons.Rounded.AutoMode) }
+            if (l.isNotEmpty()) Pill("Ayrıntı", raw) { raw = !raw }
+        }
+    }
 }

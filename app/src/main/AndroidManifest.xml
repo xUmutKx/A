@@ -37,6 +37,11 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <service android:name=".FixTile" android:exported="true"
+            android:label="A Fix" android:icon="@drawable/ic_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <service android:name=".AService" android:exported="false" android:label="A"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
@@ -45,6 +50,8 @@
         <service android:name=".CoreService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="back-tap sensor and global audio effects" />
         </service>
+        <activity android:name=".RebootActivity" android:exported="true" android:permission="android.permission.REBOOT"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" />
         <service android:name=".KeyService" android:exported="true" />
         <receiver android:name=".RoutineReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">

@@ -85,9 +85,11 @@ fun parsePrefs(file: String, xml: String): List<Pref> {
 
 @Volatile var scanLog = ""
 
+object ImportCache { @Volatile var data: List<AppPrefs>? = null }
+
 /** Root dosyaları stdout'a base64 olarak akıtır; SELinux yüzünden uygulama kopyaları okuyamıyordu. */
-suspend fun scanSamsung(ctx: android.content.Context): List<AppPrefs> {
-    val pkgs = SAMSUNG_PKGS.joinToString(" ") { it.first }
+suspend fun scanSamsung(ctx: android.content.Context, apps: List<Pair<String, String>> = SAMSUNG_PKGS): List<AppPrefs> {
+    val pkgs = apps.joinToString(" ") { it.first }
     val script = (
         "for p in $pkgs; do pm path §p >/dev/null 2>&1 || continue; echo \"@@I §p\"; " +
         "for b in /data/user/0/§p /data/user_de/0/§p; do [ -d §b ] || continue; " +
@@ -149,7 +151,7 @@ suspend fun scanSamsung(ctx: android.content.Context): List<AppPrefs> {
             runCatching { prefs.getOrPut(pkg) { mutableListOf() } += parseDb(f) }
         }
         tmp.deleteRecursively()
-        SAMSUNG_PKGS.map { (pkg, name) -> AppPrefs(pkg, name, pkg in inst, prefs[pkg].orEmpty(), fileCount[pkg] ?: 0) }
+        apps.map { (pkg, name) -> AppPrefs(pkg, name, pkg in inst, prefs[pkg].orEmpty(), fileCount[pkg] ?: 0) }
     }
 }
 
@@ -221,19 +223,49 @@ fun ImportScreen() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val su = rememberSu()
     val scope = rememberCoroutineScope()
-    var data by remember { mutableStateOf<List<AppPrefs>?>(null) }
+    var data by remember { mutableStateOf(ImportCache.data) }
     var busy by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf("") }
+    var q by remember { mutableStateOf("") }
+    var onlyOn by remember { mutableStateOf(false) }
+    var uix by remember { mutableStateOf<List<UixItem>?>(null) }
+    var uixMsg by remember { mutableStateOf("") }
 
-    fun scan() = scope.launch { busy = true; data = scanSamsung(ctx); report = scanLog; busy = false }
+    fun scan() = scope.launch { busy = true; data = runCatching { scanSamsung(ctx) }.onFailure { scanLog = "${it.javaClass.simpleName}: ${it.message}" }.getOrNull(); ImportCache.data = data; report = scanLog; busy = false }
 
     val mapped = remember(data) {
         data.orEmpty().flatMap { a -> a.prefs.mapNotNull { p -> MAP_RULES.firstOrNull { it.match.containsMatchIn(p.key) }?.build?.invoke(p)?.let { a.name to (p to it) } } }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("import"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
+            Label("OneUIX → A")
+            NCard {
+                Hint("OneUIX'te açık olan ayarları okur ve A'da aynılarını açar.")
+                NButton("OneUIX'te açık olanları göster", Modifier.fillMaxWidth()) {
+                    scope.launch {
+                        val r = Root.exec(ONEUIX_FIND)
+                        uix = runCatching { parseOneUix(r.out) }.getOrNull()
+                        uixMsg = if (uix == null) tr("OneUIX ayar dosyası bulunamadı. OneUIX yüklü mü, root izni var mı?") else ""
+                    }
+                }
+                if (uixMsg.isNotBlank()) Text(uixMsg, style = MonoStyle, color = NRed)
+                uix?.let { list ->
+                    Spacer(Modifier.height(8.dp))
+                    if (list.isEmpty()) Hint("Açık ayar yok.")
+                    list.forEach { i ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                            Text(tr(i.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(tr("AÇIK"), color = NRed, fontFamily = Mono, fontSize = 12.sp)
+                        }
+                    }
+                    if (list.any { it.key == null }) Hint("Toplu gruplama kapatma aktarılmaz: “Bildirim grupları” modülünden uygulama uygulama seç.")
+                    if (list.isNotEmpty()) {
+                        NButton("A'da da aç", Modifier.fillMaxWidth()) { applyOneUix(ctx.hookPrefs(), list); uixMsg = tr("Aktarıldı. Çakışmaması için LSPosed'da OneUIX'i kapat, sonra yeniden başlat.") }
+                    }
+                }
+            }
             Label(tr("Samsung → A"))
             NCard {
                 Text(tr("Good Lock modüllerinin kayıtlı ayarlarını root ile okur: hangi seçenek açık, hangisi kapalı. Yedekler, A'da karşılığı olanları otomatik uygular."),
@@ -262,6 +294,11 @@ fun ImportScreen() {
                         } + "; true")
                     }
                 }
+                if (data != null) {
+                    OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 8.dp), placeholder = { Text(tr("Ayarlarda ara…")) }, singleLine = true, colors = nFieldColors())
+                    Spacer(Modifier.height(8.dp))
+                    Pill("Açık olanlar", onlyOn) { onlyOn = !onlyOn }
+                }
                 if (report.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(report, style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -286,7 +323,7 @@ fun ImportScreen() {
                     Text(if (open == a.pkg) "−" else "+", fontFamily = Mono, fontSize = 20.sp)
                 }
             }
-            if (open == a.pkg) items(a.prefs, key = { a.pkg + it.file + it.key }) { p ->
+            if (open == a.pkg) items(a.prefs.filter { (q.isBlank() || it.key.contains(q, true)) && (!onlyOn || it.value == "true" || it.value == "1") }) { p ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(p.key, style = MonoStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)

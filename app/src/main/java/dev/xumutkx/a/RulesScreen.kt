@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
 fun RulesScreen() {
     val ctx = LocalContext.current
     val su = rememberSu()
-    var apps by remember { mutableStateOf<List<AppRow>?>(null) }
+    var apps by remember { mutableStateOf(AppCache.launchable) }
     var q by remember { mutableStateOf("") }
     var onlyRules by remember { mutableStateOf(false) }
     var rules by remember { mutableStateOf(Rules.all(ctx)) }
@@ -39,19 +39,13 @@ fun RulesScreen() {
     var a11y by remember { mutableStateOf(ctx.a11yOn()) }
 
     LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) {
-            val pm = ctx.packageManager
-            val launch = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName }.toSet()
-            pm.getInstalledApplications(0).filter { it.packageName in launch && it.packageName != ctx.packageName }.map {
-                AppRow(it.loadLabel(pm).toString(), it.packageName, (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0, it.enabled)
-            }.sortedBy { it.label.lowercase() }
-        }
+        apps = AppCache.load(ctx)
     }
     val list = remember(apps, q, onlyRules, rules) {
         apps.orEmpty().filter { (!onlyRules || it.pkg in rules) && (q.isBlank() || it.label.contains(q, true) || it.pkg.contains(q, true)) }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("rules"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
             if (!a11y) NCard(Modifier.padding(bottom = 10.dp)) {
                 SettingRow(tr("Servis kapalı"), tr("Kurallar için erişilebilirlik servisi gerekli. Root ile aç."), Icons.Rounded.Accessibility)
@@ -130,7 +124,7 @@ fun RuleDialog(a: AppRow, init: Rule, onSave: (Rule) -> Unit, onDismiss: () -> U
                 if (r.mediaVol >= 0) ValueSlider("Ses", r.mediaVol.toFloat(), 0f..100f, fmt = { "%${it.roundToInt()}" }, onChange = { r = r.copy(mediaVol = it.roundToInt()) }, onDone = {})
             }
         },
-        confirmButton = { TextButton({ onSave(r); onDismiss() }) { Text("KAYDET", color = NRed, fontFamily = Mono) } },
+        confirmButton = { TextButton({ onSave(r); onDismiss() }) { Text(tr("KAYDET"), color = NRed, fontFamily = Mono) } },
         dismissButton = { TextButton({ onSave(Rule()); onDismiss() }) { Text(tr("TEMİZLE"), color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } },
     )
 }

@@ -5,10 +5,12 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +66,7 @@ val HOOK_GROUPS = listOf(
     "SystemUI" to listOf(
         HookItem("sui_no_emergency", "Kilit ekranında acil arama butonunu gizle", null, Icons.Rounded.LocalHospital),
         HookItem("sui_no_shot_sound", "Ekran görüntüsü sesini kapat", null, Icons.Rounded.VolumeOff),
-        HookItem("sui_no_grouping", "Bildirim gruplamayı kapat", null, Icons.Rounded.ViewAgenda),
+        HookItem("sui_no_grouping", "Bildirim gruplamayı kapat", "Tüm uygulamalarda. Tek tek seçmek için “Bildirim grupları” modülü", Icons.Rounded.ViewAgenda),
         HookItem("sui_expand_notif", "Bildirimleri hep genişletilmiş göster", null, Icons.Rounded.UnfoldMore),
         HookItem("sui_hide_devctl", "Hızlı ayarlarda Cihaz kontrolü kutucuğunu gizle", null, Icons.Rounded.Devices),
         HookItem("sui_hide_smartview", "Hızlı ayarlarda Smart View kutucuğunu gizle", null, Icons.Rounded.Cast),
@@ -140,11 +142,36 @@ val HOOK_GROUPS = listOf(
 )
 
 @Composable
+fun HookRow(h: HookItem, prefs: SharedPreferences, onToggle: (Boolean) -> Unit = {}) {
+    var v by remember(h.key) { mutableStateOf(prefs.getBoolean(h.key, false)) }
+    SwitchRow(h.title, h.sub, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply(); onToggle(it) }
+    if (h.key == "sui_carrier" && v) {
+        var cn by remember { mutableStateOf(prefs.getString("carrier_name", "") ?: "") }
+        OutlinedTextField(cn, { cn = it; prefs.edit().putString("carrier_name", it).apply() }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(tr("Operatör adı")) }, colors = nFieldColors())
+    }
+    if (v) HOOK_INPUTS[h.key]?.forEach { f ->
+        var t by remember(f.key) { mutableStateOf(prefs.getString(f.key, f.def) ?: f.def) }
+        OutlinedTextField(t, { t = it; prefs.edit().putString(f.key, it).apply() }, Modifier.fillMaxWidth(), singleLine = f.single,
+            label = { Text(tr(f.label)) }, colors = nFieldColors())
+    }
+    if (h.key == "keep_open_max" && v) {
+        var n by remember { mutableStateOf(prefs.getString("keep_open_num", "10") ?: "10") }
+        PillRow { listOf("5", "10", "15", "20", "30").forEach { x -> Pill(x, n == x) { n = x; prefs.edit().putString("keep_open_num", x).apply() } } }
+    }
+}
+
+@Composable
 fun LsposedScreen() {
     val ctx = LocalContext.current
     val su = rememberSu()
     val prefs = remember { ctx.hookPrefs() }
     val active = remember { HookState.active() }
+    var q by rememberSaveable { mutableStateOf("") }
+    var onlyOn by rememberSaveable { mutableStateOf(false) }
+    var rev by remember { mutableIntStateOf(0) }
+    var askOff by remember { mutableStateOf(false) }
+    val count = remember(rev) { HOOK_GROUPS.sumOf { g -> g.second.count { prefs.getBoolean(it.key, false) } } }
     Label("Durum")
     NCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -152,36 +179,41 @@ fun LsposedScreen() {
             Spacer(Modifier.width(10.dp))
             Text(tr(if (active) "LSPosed modülü aktif" else "LSPosed modülü aktif değil"), style = MaterialTheme.typography.bodyLarge)
         }
-        Hint(tr("LSPosed Manager → Modüller → A'yı aç. Kapsam: Sistem çerçevesi, Sistem UI, Ayarlar. Değişiklikler ilgili uygulama yeniden başlayınca uygulanır."))
+        Hint("LSPosed Manager → Modüller → A'yı aç. Kapsam: Sistem çerçevesi, Sistem UI, Ayarlar. Değişiklikler ilgili uygulama yeniden başlayınca uygulanır.")
         PillRow {
+            Pill("One UI yenile") { su(REFRESH_ONEUI) }
             Pill("SystemUI yenile") { su("pkill -f com.android.systemui") }
             Pill("Ayarları yeniden başlat") { su("am force-stop com.android.settings") }
             Pill("Hızlı yeniden başlat") { su("setprop ctl.restart zygote") }
+            Pill("Tüm hook'ları kapat") { askOff = true }
         }
     }
+    OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 12.dp), placeholder = { Text(tr("Hook ara…")) }, singleLine = true,
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+        trailingIcon = { if (q.isNotEmpty()) IconButton({ q = "" }) { Icon(Icons.Rounded.Close, null) } },
+        colors = nFieldColors(), shape = RoundedCornerShape(22.dp))
+    Row(Modifier.padding(top = 10.dp)) { Pill(tr("Açık olanlar") + " ($count)", onlyOn) { onlyOn = !onlyOn } }
+    var found = 0
     HOOK_GROUPS.forEach { (group, items) ->
-        Label(group)
-        NCard {
-            items.forEach { h ->
-                var v by remember { mutableStateOf(prefs.getBoolean(h.key, false)) }
-                SwitchRow(tr(h.title), h.sub?.let { tr(it) }, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply() }
-                if (h.key == "sui_carrier" && v) {
-                    var cn by remember { mutableStateOf(prefs.getString("carrier_name", "") ?: "") }
-                    OutlinedTextField(cn, { cn = it; prefs.edit().putString("carrier_name", it).apply() }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(tr("Operatör adı")) }, colors = nFieldColors())
-                }
-                if (v && h.key in HOOK_INPUTS) HOOK_INPUTS[h.key]!!.forEach { f ->
-                    var t by remember(f.key) { mutableStateOf(prefs.getString(f.key, f.def) ?: f.def) }
-                    OutlinedTextField(t, { t = it; prefs.edit().putString(f.key, it).apply() }, Modifier.fillMaxWidth(), singleLine = f.single,
-                        label = { Text(tr(f.label)) }, colors = nFieldColors())
-                }
-                if (h.key == "keep_open_max" && v) {
-                    var n by remember { mutableStateOf(prefs.getString("keep_open_num", "10") ?: "10") }
-                    PillRow { listOf("5", "10", "15", "20", "30").forEach { x -> Pill(x, n == x) { n = x; prefs.edit().putString("keep_open_num", x).apply() } } }
-                }
+        val shown = remember(q, onlyOn, L.en) {
+            items.filter { h ->
+                (!onlyOn || prefs.getBoolean(h.key, false)) && (q.isBlank() || listOf(h.title, tr(h.title), h.sub ?: "", tr(h.sub ?: ""),
+                    INFO[h.title]?.tr ?: "", INFO[h.title]?.en ?: "").any { it.contains(q.trim(), ignoreCase = true) })
             }
         }
+        if (shown.isNotEmpty()) {
+            found += shown.size
+            Label(group)
+            NCard { shown.forEach { h -> key(h.key, rev) { HookRow(h, prefs) { rev++ } } } }
+        }
     }
+    if (found == 0) Hint("Sonuç yok")
+    if (askOff) Confirm("Tüm hook'ları kapat", "Bütün LSPosed anahtarları kapatılacak ve One UI yenilenecek. Devam?", onYes = {
+        val e = prefs.edit()
+        HOOK_GROUPS.forEach { g -> g.second.forEach { e.putBoolean(it.key, false) } }
+        e.putBoolean("pm_custom", false).putBoolean("icon_order_on", false).putString("ungroup_pkgs", "").apply()
+        rev++; su(REFRESH_ONEUI)
+    }, onDismiss = { askOff = false })
 }
 
 // ───────────────────────── YEDEK / GERİ DÖNÜŞ ─────────────────────────

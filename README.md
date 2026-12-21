@@ -135,7 +135,7 @@ A aynı zamanda bir LSPosed modülü (Xposed API 82). LSPosed Manager → Modül
 | Launcher + DexKit | kısayol rozeti · Tümünü kapat · uygulama araması · dock alt boşluğu · Kamera gizli menüler / sıcaklık kısıtı · Health Monitor ülke · Samsung Health Keşfet · fotoğraf düzenleme filigranı · Smart Manager CN resmi durum |
 
 > DexKit ile hedefler uygulama sürümüne göre bulunup önbelleğe alınır; `libdexkit.so` yalnızca arm64.
-> Henüz yok: Arama (kayıt/konum), Galaxy Store, Video, Bixby hook'ları · Launcher'da son uygulamalarda bellek ve 3 satırlı ızgara · güç menüsü özelleştirme · QS çubuk gizleme / hızlı QS sayısı / ses-parlaklık çubuğu · Galeri'de paylaşılan albümleri gizleme · eSIM adaptör düzeltmesi.
+> Henüz yok: Arama (kayıt/konum), Galaxy Store, Video, Bixby hook'ları · Launcher'da son uygulamalarda bellek ve 3 satırlı ızgara · QS çubuk gizleme / hızlı QS sayısı / ses-parlaklık çubuğu · Galeri'de paylaşılan albümleri gizleme · eSIM adaptör düzeltmesi.
 
 ### Thermal Guardian · Memory Guardian
 | Özellik | A |
@@ -161,6 +161,23 @@ A aynı zamanda bir LSPosed modülü (Xposed API 82). LSPosed Manager → Modül
 | Dokunma makrosu (tap, swipe, wait, key, text, open) | ✅ |
 | Hazır aksiyonlar (Hz, güç tasarrufu, koyu mod, sessiz, ekran görüntüsü…) | ✅ |
 | S Pen air action, Now Brief kartları | 🔒 Samsung Rutinler / S Pen servisine bağlı |
+
+### Özelleştirme, bildirimler ve güvenlik
+| Özellik | A |
+|---|---|
+| Bildirim gruplamayı **uygulama başına** kapatma (varsayılan: hepsi gruplu) | ✅ LSPosed |
+| İkon düzeni: hızlı ayar kutucukları · durum çubuğu ikon sırası | ✅ / LSPosed |
+| Güç menüsü: A menüsü ve Samsung menüsünde ekle / çıkar / sırala | ✅ / LSPosed |
+| A'nın kendi ses paneli (konum, boyut, renk) | ✅ erişilebilirlik servisi |
+| Kilit ekranı ayarları · Hex renkleri (fabricated overlay, Android 14+) | 🟡 One UI renklerin yalnızca bir kısmını buradan alır |
+| OneUIX'te açık ayarları görüp A'ya aktarma | 🟡 aktardıktan sonra OneUIX'i kapat |
+| Samsung Rutinler'deki rutinleri görme | 🟡 salt okunur |
+
+**Bir ayar geri kapanmazsa:** riskli ayarlar (gezinme çubuğunu gizleme, çözünürlük, DPI) 15 sn içinde onaylanmazsa kendiliğinden geri döner. Ayrıca ana ekrandaki **Kurtar** kutucuğu veya hızlı ayarlardaki **A Fix** kutucuğu çubukları, çözünürlüğü, gizli ikonları ve Hex renklerini sıfırlar. Root terminalinden: `settings delete global policy_control`.
+
+LSPosed hook'ları değiştirdikten sonra LSPosed ekranındaki **One UI'ı yenile** düğmesini kullan.
+
+> ⚠️ Bu bölümdeki özellikler yalnızca derlendi, cihazda test edilmedi.
 
 ### Açıklama ve önizleme
 Her ayarın altında ne işe yaradığı yazar. Satıra dokununca o ayara özel, önce/sonra canlandıran bir telefon önizlemesi ve anahtar açılır. Ana ekrandaki arama kutusu 230 ayarın tamamında (başlık + açıklama, TR/EN) arar ve sonuca dokununca doğrudan o ayarı açar.

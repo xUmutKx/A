@@ -210,7 +210,7 @@ fun AppVolumeScreen() {
     }
     val list = remember(apps, q) { apps.orEmpty().filter { q.isBlank() || it.first.label.contains(q, true) } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("appvol"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
             Hint(tr("Samsung'un kendi uygulama ses motoru kullanılır: her uygulamanın sesi diğerlerinden bağımsızdır. Yalnızca One UI."))
             err?.let { Text(it, style = MonoStyle, color = NRed) }

@@ -122,6 +122,7 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
     // ───────── SystemUI ─────────
     private fun systemUi(cl: ClassLoader) {
         systemUi2(cl)
+        ExtraHooks.systemUi(cl, prefs)
         if (on("sui_no_emergency")) safe("sui_no_emergency") {
             XposedHelpers.findAndHookMethod("com.android.keyguard.EmergencyButtonController", cl, "updateEmergencyCallButton", object : XC_MethodReplacement() {
                 override fun replaceHookedMethod(p: MethodHookParam): Any? {
@@ -134,9 +135,6 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
             val c = runCatching { XposedHelpers.findClass("com.android.systemui.screenshot.sep.ScreenshotCaptureSound", cl) }
                 .getOrElse { XposedHelpers.findClass("com.android.systemui.screenshot.ScreenshotCaptureSound", cl) }
             XposedBridge.hookAllMethods(c, "play", XC_MethodReplacement.DO_NOTHING)
-        }
-        if (on("sui_no_grouping")) safe("sui_no_grouping") {
-            XposedHelpers.findAndHookMethod("android.service.notification.StatusBarNotification", cl, "isGroup", XC_MethodReplacement.returnConstant(false))
         }
         if (on("sui_expand_notif")) safe("sui_expand_notif") {
             XposedBridge.hookAllMethods(XposedHelpers.findClass("com.android.systemui.statusbar.notification.row.ExpandableNotificationRow", cl),

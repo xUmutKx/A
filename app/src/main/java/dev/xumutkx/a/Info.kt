@@ -282,6 +282,14 @@ val INFO: Map<String, Info> = hashMapOf(
     "Dual Messenger: tüm uygulamalar" to i("Dual Messenger'da sadece mesajlaşma değil, yüklü tüm uygulamaları klonlayabilirsin.", "Dual Messenger can clone every installed app, not just messengers.", P.APPS),
     "Tema denemeleri hiç bitmesin" to i("Galaxy Themes'te denediğin temalar süre dolunca kaldırılmaz.", "Trial themes in Galaxy Themes never expire.", P.APPS),
     "Samsung Notes: tüm AI özellikleri" to i("Notes'ta AI özet, yazıdan görsel, çeviri, matematik çözücü gibi cihaza kapalı özellikleri açar.", "Unlocks Notes AI features like summary, text-to-image, translation and math solver.", P.APPS),
+    // ── A'nın yeni modülleri ──
+    "Güç menüsünü değiştir" to i("Samsung güç menüsündeki düğmeleri senin sıranla gösterir; Recovery, Download gibi ekstra düğmeler eklenebilir.", "Shows the Samsung power menu with your buttons and order; extras like Recovery and Download can be added.", P.SYSTEM),
+    "Hepsinde ayır" to i("Her uygulamanın bildirimleri tek tek gösterilir. Kapalıyken yalnızca listeden seçtiklerin ayrılır.", "Shows every app's notifications one by one. When off, only the apps you pick are ungrouped.", P.NOTIF),
+    "Güç tuşu anında kilitlesin" to i("Güç tuşuyla ekranı kapatınca beklemeden kilitlenir.", "Locks immediately when the screen is turned off with the power key.", P.LOCK),
+    "Bildirim içeriğini göster" to i("Kilit ekranında mesaj metni görünür; kapalıysa yalnızca bildirim olduğu görünür.", "Shows message text on the lock screen; off hides the content.", P.LOCK),
+    "Özel ikon sırası" to i("Durum çubuğu ikonlarını senin belirlediğin sırayla dizer (LSPosed).", "Arranges status bar icons in your order (LSPosed).", P.STATUS),
+    "Ses tuşlarında A panelini göster" to i("Ses tuşuna basınca Samsung paneli yerine A'nın ayarladığın paneli açılır.", "Volume keys open A's customizable panel instead of Samsung's.", P.VOLUME),
+    "AMOLED siyah arka plan" to i("Renk paketinde sistem arka planlarını tam siyah yapar.", "Makes system backgrounds pure black in the color pack.", P.SCREEN),
     // ── Diğer bölümler ──
     "Hızlı" to i("En sık kullanılan işlemler tek dokunuşta.", "Most used actions in one tap.", P.SCREEN),
     "Modüller" to i("Her modül bir Good Lock uygulamasının karşılığı.", "Each module replaces a Good Lock app.", P.SYSTEM),

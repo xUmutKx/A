@@ -87,28 +87,28 @@ fun parsePrefs(file: String, xml: String): List<Pref> {
 
 private const val BK = "/data/media/0/A/samsung"
 
-val SAMSUNG_BACKUP get() = Root.global("mkdir -p $BK; " + SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
+fun samsungBackup(apps: List<Pair<String, String>>) = Root.global("mkdir -p $BK; " + apps.joinToString("; ") { (p, _) ->
     "[ -d /data/data/$p ] && { mkdir -p $BK/$p; cp -rf /data/data/$p/shared_prefs /data/data/$p/databases /data/data/$p/files $BK/$p/ 2>/dev/null; }"
 } + "; true")
 
-val SAMSUNG_RESTORE get() = Root.global(SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
-    "[ -d $BK/$p ] && [ -d /data/data/$p ] && { am force-stop $p; u=\$(stat -c %u /data/data/$p); " +
-        "cp -rf $BK/$p/* /data/data/$p/; chown -R \$u:\$u /data/data/$p; restorecon -R /data/data/$p; }"
-} + "; true")
+/** Yedekte ne varsa geri yükler. */
+val SAMSUNG_RESTORE get() = Root.global("for d in $BK/*; do p=\$(basename \$d); [ -d \$d ] && [ -d /data/data/\$p ] || continue; " +
+    "am force-stop \$p; u=\$(stat -c %u /data/data/\$p); cp -rf \$d/* /data/data/\$p/; chown -R \$u:\$u /data/data/\$p; restorecon -R /data/data/\$p; done; true")
 
 @Volatile var scanLog = ""
 
 object ImportCache { @Volatile var data: List<AppPrefs>? = null }
 
 /** Root dosyaları stdout'a base64 olarak akıtır; SELinux yüzünden uygulama kopyaları okuyamıyordu. */
-suspend fun scanSamsung(ctx: android.content.Context, apps: List<Pair<String, String>> = SAMSUNG_PKGS): List<AppPrefs> {
+suspend fun scanSamsung(ctx: android.content.Context, list: List<Pair<String, String>>? = null): List<AppPrefs> {
+    val apps = list ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { samsungApps(ctx) }
     val pkgs = apps.joinToString(" ") { it.first }
     // yalnızca ayar tutan yerler: shared_prefs, databases, files/datastore ve json dosyaları
     val script = (
         "for p in $pkgs; do pm path §p >/dev/null 2>&1 || continue; echo \"@@I §p\"; " +
         "for b in /data/user/0/§p /data/user_de/0/§p; do [ -d §b ] || continue; " +
         "for s in shared_prefs databases files no_backup; do [ -d §b/§s ] || continue; " +
-        "find §b/§s -type f -size -1500k \\( -path '*/shared_prefs/*' -o -path '*/databases/*' -o -name '*.preferences_pb' -o -name '*.json' \\) 2>/dev/null | head -80 | " +
+        "find §b/§s -type f -size -3000k \\( -path '*/shared_prefs/*' -o -path '*/databases/*' -o -name '*.preferences_pb' -o -name '*.json' -o -path '*/files/*.xml' \\) 2>/dev/null | head -200 | " +
         "while read f; do echo \"@@F §p §f\"; base64 -w0 \"§f\" 2>/dev/null; echo; done; " +
         "done; done; done; true"
     ).replace('§', '$')
@@ -254,6 +254,7 @@ fun ImportScreen() {
     LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("import"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
             HiddenNow()
+            ThemeInventory()
             Label("OneUIX → A")
             NCard {
                 Hint("OneUIX'te açık olan ayarları okur ve A'da aynılarını açar.")
@@ -285,7 +286,7 @@ fun ImportScreen() {
                 if (data != null) {
                     Spacer(Modifier.height(8.dp))
                     NOutlined(tr("Hepsini yedekle → /sdcard/A/samsung"), Modifier.fillMaxWidth()) {
-                        su(SAMSUNG_BACKUP)
+                        su(samsungBackup(data.orEmpty().filter { it.installed }.map { it.pkg to it.name }))
                     }
                     Spacer(Modifier.height(6.dp))
                     NButton((if (L.en) "Apply to A" else "A'ya aktar") + " (${mapped.size})", Modifier.fillMaxWidth()) {

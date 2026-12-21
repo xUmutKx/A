@@ -100,7 +100,7 @@ fun ThemeScreen() {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HexSection()
-            PanelColorsSection()
+            ThemeInventory()
             AppIconSection()
             IconEditorSection()
             Label(tr("Yazı · mod"))

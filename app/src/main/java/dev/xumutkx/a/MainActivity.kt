@@ -54,6 +54,7 @@ val MODULES = listOf(
     Mod("quick", "QuickStar", "Durum çubuğu · saat · paneller", Icons.Rounded.Tune),
     Mod("regi", "RegiStar", "Back‑Tap · güç menüsü · tuşlar", Icons.Rounded.TouchApp),
     Mod("theme", "Theme", "Monet · overlay · yazı", Icons.Rounded.Palette),
+    Mod("hex", "Hex Themer", "Panel · ses · güç · kilit renkleri", Icons.Rounded.ColorLens),
     Mod("apps", "Home Up", "Dondur · hareketler · görev", Icons.Rounded.Apps),
     Mod("battery", "Battery", "Koruma · hızlı şarj", Icons.Rounded.BatteryChargingFull),
     Mod("guard", "Guardians", "Thermal + Memory Guardian", Icons.Rounded.Thermostat),
@@ -67,6 +68,7 @@ val MODULES = listOf(
     Mod("backup", "Yedek · geri dön", "Sistem ayarları anlık görüntüsü", Icons.Rounded.Restore),
     Mod("routines", "Routines+", "Saat · uygulama · şarj → makro", Icons.Rounded.AutoMode),
     Mod("shell", "Shell", "Root konsol", Icons.Rounded.Terminal),
+    Mod("check", "Kendini test et", "Her modül çalışıyor mu", Icons.Rounded.FactCheck),
 )
 
 /** Açılış animasyonları süreç başına bir kez oynar. */
@@ -235,6 +237,8 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
                         "apps" -> AppsScreen()
                         "battery" -> Page(s) { BatteryScreen() }
                         "shell" -> ShellScreen()
+                        "hex" -> Page(s) { HexScreen() }
+                        "check" -> Page(s) { CheckScreen() }
                         "guard" -> Page(s) { ThermalSection(); MemorySection() }
                         "multi" -> Page(s) { MultiNavSection() }
                         "lsposed" -> Page(s) { LsposedScreen() }

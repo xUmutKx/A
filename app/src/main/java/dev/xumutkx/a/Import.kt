@@ -113,7 +113,7 @@ fun ImportScreen() {
         data.orEmpty().flatMap { a -> a.prefs.mapNotNull { p -> MAP_RULES.firstOrNull { it.match.containsMatchIn(p.key) }?.build?.invoke(p)?.let { a.name to (p to it) } } }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
             Label("Samsung → A")
             NCard {

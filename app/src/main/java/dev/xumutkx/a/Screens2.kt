@@ -13,6 +13,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.HorizontalRule
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.KeyboardHide
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -67,7 +71,7 @@ fun ThemeScreen() {
 
     val filtered = remember(overlays, q) { overlays.filter { q.isBlank() || it.pkg.contains(q, true) || it.target.contains(q, true) } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
             Label("Monet · sistem paleti")
             NCard {
@@ -162,8 +166,10 @@ fun AppsScreen() {
 
     fun update(pkg: String, en: Boolean) { apps = apps?.map { if (it.pkg == pkg) it.copy(enabled = en) else it } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
+            HomeUpGestures()
+            Label("Uygulamalar")
             OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Uygulama ara…") }, singleLine = true,
                 colors = nFieldColors(), textStyle = MonoStyle, shape = RoundedCornerShape(18.dp))
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -245,5 +251,34 @@ fun ShellScreen() {
             }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+fun HomeUpGestures() {
+    val ctx = LocalContext.current
+    val su = rememberSu()
+    Label("Hareketler")
+    NCard {
+        PillRow {
+            Pill("Hareket gezinme") { su("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; " + put(Ns.SECURE, "navigation_mode", "2")) }
+            Pill("3 tuş") { su("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; " + put(Ns.SECURE, "navigation_mode", "0")) }
+        }
+        Spacer(Modifier.height(6.dp))
+        SettingSwitch("Hareket ipucu çubuğu (Samsung)", Ns.GLOBAL, "navigation_bar_gesture_hint", icon = Icons.Rounded.HorizontalRule)
+        SettingSwitch("Tam ekranda hareketler (Samsung)", Ns.GLOBAL, "navigation_bar_gesture_while_hidden", icon = Icons.Rounded.Fullscreen)
+        SettingSwitch("Klavye gizle butonu (Samsung)", Ns.GLOBAL, "navigation_bar_button_to_hide_keyboard", icon = Icons.Rounded.KeyboardHide)
+        listOf("back_gesture_inset_scale_left" to "Sol geri hassasiyeti", "back_gesture_inset_scale_right" to "Sağ geri hassasiyeti").forEach { (k, n) ->
+            val cur = ctx.readSetting(Ns.SECURE, k)?.toFloatOrNull() ?: 1f
+            ValueSlider(n, cur, 0.5f..2.5f, steps = 7, fmt = { "%.2fx".format(it) }, onChange = {}) { su(put(Ns.SECURE, k, "%.2f".format(java.util.Locale.US, it))) }
+        }
+    }
+    Label("Görev · bellek")
+    NCard {
+        PillRow {
+            Pill("Arka planı temizle") { su("am kill-all") }
+            Pill("Önbellekleri temizle") { su("pm trim-caches 999G") }
+            Pill("Launcher'ı yenile") { su("am force-stop com.sec.android.app.launcher; am force-stop com.google.android.apps.nexuslauncher; true") }
+        }
     }
 }

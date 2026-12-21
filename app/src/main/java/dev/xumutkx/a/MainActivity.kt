@@ -1,11 +1,15 @@
 package dev.xumutkx.a
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,33 +22,47 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Rule
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
-data class Mod(val id: String, val title: String, val sub: String)
+data class Mod(val id: String, val title: String, val sub: String, val icon: ImageVector)
 
 val MODULES = listOf(
-    Mod("import", "İçe aktar", "Samsung Good Lock ayarlarını oku · yedekle · aktar"),
-    Mod("display", "Display", "Hz · çözünürlük · DPI · animasyon"),
-    Mod("sound", "Sound", "Ses akışları · adım · mono · denge"),
-    Mod("camera", "Camera", "Deklanşör sesi · HAL3 · kamera bilgisi"),
-    Mod("quick", "QuickStar", "Durum çubuğu ikonları · saat · pil"),
-    Mod("regi", "RegiStar", "Güç menüsü · yeniden başlatma · aksiyonlar"),
-    Mod("theme", "Theme", "Monet renk · overlay · yazı boyutu"),
-    Mod("apps", "Home Up", "Uygulama dondur · durdur · temizle"),
-    Mod("shell", "Shell", "Root konsol"),
+    Mod("import", "İçe aktar", "Samsung ayarlarını oku · yedekle", Icons.Rounded.CloudDownload),
+    Mod("display", "Display", "Hz · DPI · perde · zaman aşımı", Icons.Rounded.Smartphone),
+    Mod("rules", "Uygulama kuralları", "Uygulama başına Hz · ses · parlaklık", Icons.AutoMirrored.Rounded.Rule),
+    Mod("sound", "Sound", "Ekolayzır · adım · tuşla müzik", Icons.Rounded.GraphicEq),
+    Mod("camera", "Camera", "Deklanşör · HAL3 · lensler", Icons.Rounded.PhotoCamera),
+    Mod("quick", "QuickStar", "Durum çubuğu · saat · paneller", Icons.Rounded.Tune),
+    Mod("regi", "RegiStar", "Back‑Tap · güç menüsü · tuşlar", Icons.Rounded.TouchApp),
+    Mod("theme", "Theme", "Monet · overlay · yazı", Icons.Rounded.Palette),
+    Mod("apps", "Home Up", "Dondur · hareketler · görev", Icons.Rounded.Apps),
+    Mod("battery", "Battery", "Koruma · hızlı şarj", Icons.Rounded.BatteryChargingFull),
+    Mod("shell", "Shell", "Root konsol", Icons.Rounded.Terminal),
 )
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("a", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        CoreService.sync(this)
         setContent {
             var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
             LaunchedEffect(dark) {
@@ -54,12 +72,114 @@ class MainActivity : ComponentActivity() {
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (dark) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()))
             }
             ATheme(dark) {
-                App(dark) { dark = it; prefs.edit().putBoolean("dark", it).apply() }
+                var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false)) }
+                var splash by remember { mutableStateOf(true) }
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    DotGrid(Modifier.fillMaxSize())
+                    AnimatedContent(
+                        targetState = when { splash -> 0; !onboarded -> 1; else -> 2 },
+                        transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(300)) }, label = "root"
+                    ) { s ->
+                        when (s) {
+                            0 -> Splash { splash = false }
+                            1 -> Onboarding { onboarded = true; prefs.edit().putBoolean("onboarded", true).apply() }
+                            else -> App(dark) { dark = it; prefs.edit().putBoolean("dark", it).apply() }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+// ───────────────────────── SPLASH ─────────────────────────
+@Composable
+fun Splash(done: () -> Unit) {
+    val scale = remember { Animatable(0.6f) }
+    val dot = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 260f))
+        dot.animateTo(1f, tween(260))
+        delay(350); done()
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.scale(scale.value)) {
+            Text("A", style = MaterialTheme.typography.displaySmall, fontSize = 120.sp)
+            Box(Modifier.padding(top = 30.dp).size(18.dp).scale(dot.value).clip(CircleShape).background(NRed))
+        }
+    }
+}
+
+// ───────────────────────── ONBOARDING ─────────────────────────
+@Composable
+fun Onboarding(finish: () -> Unit) {
+    val su = rememberSu()
+    var step by remember { mutableIntStateOf(0) }
+    var root by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(step, root) { if (step == 1 && root == null) root = Root.check() }
+
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(4) { i ->
+                val w by animateDpAsState(if (i == step) 28.dp else 8.dp, label = "dot")
+                Box(Modifier.height(8.dp).width(w).clip(CircleShape).background(if (i <= step) NRed else MaterialTheme.colorScheme.outline))
+            }
+        }
+        AnimatedContent(step, Modifier.weight(1f), transitionSpec = {
+            (slideInHorizontally { it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 } + fadeOut())
+        }, label = "ob") { s ->
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                when (s) {
+                    0 -> {
+                        IconBadge(Icons.Rounded.AutoAwesome, 72, Color.White, NRed)
+                        Spacer(Modifier.height(24.dp))
+                        Text("Hoş geldin.", style = MaterialTheme.typography.displaySmall)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Good Lock'un dokuz uygulaması tek bir 1 MB'lık uygulamada: Display, Sound, Camera, QuickStar, RegiStar, Theme Park, Home Up ve Hex.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    1 -> {
+                        IconBadge(Icons.Rounded.Security, 72, Color.White, if (root == false) NRed else Color.Black)
+                        Spacer(Modifier.height(24.dp))
+                        Text("Root erişimi", style = MaterialTheme.typography.displaySmall)
+                        Spacer(Modifier.height(10.dp))
+                        Text(when (root) {
+                            true -> "✓ Root verildi. Magisk / KernelSU / APatch hepsi çalışır."
+                            false -> "Root bulunamadı. Root yöneticinde A'ya izin ver ve tekrar dene."
+                            null -> "Kontrol ediliyor…"
+                        }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (root == false) { Spacer(Modifier.height(16.dp)); NOutlined("Tekrar dene") { root = null } }
+                    }
+                    2 -> {
+                        IconBadge(Icons.Rounded.Accessibility, 72, Color.White, Color.Black)
+                        Spacer(Modifier.height(24.dp))
+                        Text("Arka plan servisi", style = MaterialTheme.typography.displaySmall)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Uygulama başına kurallar, ekran perdesi ve ses tuşuyla müzik kontrolü için erişilebilirlik servisi root ile açılır.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(16.dp))
+                        NButton("Servisi aç") { su(ENABLE_A11Y) }
+                    }
+                    else -> {
+                        IconBadge(Icons.Rounded.CloudDownload, 72, Color.White, NRed)
+                        Spacer(Modifier.height(24.dp))
+                        Text("Samsung'dan taşı", style = MaterialTheme.typography.displaySmall)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Good Lock modülleri hâlâ yüklüyse \"İçe aktar\" bölümünden tüm açık/kapalı ayarlarını okuyup yedekleyebilirsin.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (step > 0) TextButton({ step-- }) { Text("GERİ", fontFamily = Mono, color = MaterialTheme.colorScheme.onSurface) }
+            Spacer(Modifier.weight(1f))
+            NButton(if (step == 3) "Başla" else "İleri") { if (step == 3) finish() else step++ }
+        }
+    }
+}
+
+// ───────────────────────── APP SHELL ─────────────────────────
 @Composable
 fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
     var screen by rememberSaveable { mutableStateOf("home") }
@@ -67,23 +187,33 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
     LaunchedEffect(Unit) { if (root == null) root = Root.check() }
     BackHandler(screen != "home") { screen = "home" }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        DotGrid(Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            if (screen == "home") Home(root, dark, setDark) { screen = it }
+    AnimatedContent(screen, transitionSpec = {
+        if (targetState != "home")
+            (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(260))) togetherWith
+                (fadeOut(tween(180)) + scaleOut(targetScale = 0.96f))
+        else
+            (fadeIn(tween(260)) + scaleIn(initialScale = 0.96f)) togetherWith
+                (slideOutHorizontally(tween(260)) { it / 4 } + fadeOut(tween(200)))
+    }, label = "nav") { s ->
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            if (s == "home") Home(root, dark, setDark) { screen = it }
             else {
-                val m = MODULES.first { it.id == screen }
-                Header(m.title, onBack = { screen = "home" })
-                when (screen) {
-                    "display" -> Page { DisplayScreen() }
-                    "sound" -> Page { SoundScreen() }
-                    "camera" -> Page { CameraScreen() }
-                    "quick" -> Page { QuickScreen() }
-                    "regi" -> Page { RegiScreen() }
-                    "theme" -> ThemeScreen()
-                    "apps" -> AppsScreen()
-                    "shell" -> ShellScreen()
-                    "import" -> ImportScreen()
+                val m = MODULES.first { it.id == s }
+                Header(m, onBack = { screen = "home" })
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (s) {
+                        "display" -> Page { DisplayScreen() }
+                        "rules" -> RulesScreen()
+                        "sound" -> Page { SoundScreen() }
+                        "camera" -> Page { CameraScreen() }
+                        "quick" -> Page { QuickScreen() }
+                        "regi" -> Page { RegiScreen() }
+                        "theme" -> ThemeScreen()
+                        "apps" -> AppsScreen()
+                        "battery" -> Page { BatteryScreen() }
+                        "shell" -> ShellScreen()
+                        "import" -> ImportScreen()
+                    }
                 }
             }
         }
@@ -92,70 +222,119 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
 
 @Composable
 fun Page(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), content = content)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        content()
+        Spacer(Modifier.navigationBarsPadding().height(48.dp))
+    }
 }
 
 @Composable
-fun Header(title: String, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+fun Header(m: Mod, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(44.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).clickable(onClick = onBack),
             contentAlignment = Alignment.Center
-        ) { Text("←", fontSize = 20.sp) }
+        ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Geri") }
         Spacer(Modifier.width(14.dp))
-        Text(title.uppercase(), style = MaterialTheme.typography.headlineSmall)
+        Column(Modifier.weight(1f)) {
+            Text(m.title.uppercase(), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+            Text(m.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        IconBadge(m.icon, 40, Color.White, NRed)
     }
 }
 
 @Composable
 fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    val su = rememberSu()
+    var curtain by remember { mutableStateOf(false) }
+    var keep by remember { mutableStateOf(Rules.flag(ctx, "keep_on_global")) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().navigationBarsPadding()
     ) {
         item(span = { GridItemSpan(2) }) {
-            Column(Modifier.padding(bottom = 8.dp, top = 8.dp)) {
+            Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("A", style = MaterialTheme.typography.displaySmall, fontSize = 56.sp)
-                    Box(Modifier.padding(start = 4.dp, bottom = 30.dp).size(10.dp).clip(CircleShape).background(NRed))
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text("A", style = MaterialTheme.typography.displaySmall, fontSize = 56.sp)
+                        Box(Modifier.padding(top = 14.dp).size(10.dp).clip(CircleShape).background(NRed))
+                    }
                     Spacer(Modifier.weight(1f))
-                    Pill(if (dark) "● SİYAH" else "○ BEYAZ") { setDark(!dark) }
+                    Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, cs.outline, CircleShape).clickable { setDark(!dark) }, contentAlignment = Alignment.Center) {
+                        Icon(if (dark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode, "Tema")
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
-                val (txt, col) = when (root) {
-                    true -> "ROOT ERİŞİMİ VAR" to cs.onSurface
-                    false -> "ROOT YOK — çoğu özellik çalışmaz" to NRed
-                    null -> "ROOT KONTROL EDİLİYOR…" to cs.onSurfaceVariant
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(26.dp)).background(cs.primary).padding(18.dp)) {
+                    Text(Build.MODEL.uppercase(), color = cs.onPrimary, fontFamily = Mono, fontSize = 22.sp)
+                    Text("Android ${Build.VERSION.RELEASE} · SDK ${Build.VERSION.SDK_INT} · ${Build.MANUFACTURER}", color = cs.onPrimary.copy(alpha = .6f), fontSize = 12.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (root == true) Color(0xFF00C853) else NRed))
+                        Spacer(Modifier.width(8.dp))
+                        Text(when (root) { true -> "ROOT AKTİF"; false -> "ROOT YOK"; null -> "KONTROL…" }, color = cs.onPrimary, style = MaterialTheme.typography.labelSmall)
+                        Spacer(Modifier.width(14.dp))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (ctx.a11yOn()) Color(0xFF00C853) else cs.onPrimary.copy(alpha = .3f)))
+                        Spacer(Modifier.width(8.dp))
+                        Text("SERVİS", color = cs.onPrimary, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
-                Text(txt, style = MaterialTheme.typography.labelSmall, color = col)
+                Label("Hızlı")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickTile(Icons.Rounded.Contrast, "Perde", curtain, Modifier.weight(1f)) { curtain = !curtain; AService.setCurtain(curtain) }
+                    QuickTile(Icons.Rounded.WbSunny, "Açık tut", keep, Modifier.weight(1f)) { keep = !keep; Rules.setFlag(ctx, "keep_on_global", keep); AService.instance?.keepOn(keep) }
+                    QuickTile(Icons.Rounded.RestartAlt, "SysUI", false, Modifier.weight(1f)) { su("pkill -f com.android.systemui") }
+                    QuickTile(Icons.Rounded.Screenshot, "Görüntü", false, Modifier.weight(1f)) { su("sleep 1; input keyevent 120") }
+                }
+                Label("Modüller")
             }
         }
         itemsIndexed(MODULES) { i, m ->
+            val a by animateFloatAsState(if (shown) 1f else 0f, tween(380, delayMillis = 40 * i), label = "in")
             Column(
                 Modifier
+                    .graphicsLayer { alpha = a; translationY = (1 - a) * 40f }
                     .fillMaxWidth()
-                    .aspectRatio(1f)
+                    .height(150.dp)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(if (i == 0) cs.primary else cs.surfaceContainer)
-                    .border(1.dp, if (i == 0) cs.primary else cs.outline, RoundedCornerShape(26.dp))
+                    .background(cs.surfaceContainer)
+                    .border(1.dp, cs.outline, RoundedCornerShape(26.dp))
                     .clickable { open(m.id) }
                     .padding(16.dp)
             ) {
-                val fg = if (i == 0) cs.onPrimary else cs.onSurface
-                Text("%02d".format(i + 1), fontFamily = Mono, color = if (i == 0) fg.copy(alpha = .6f) else NRed, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(m.icon, 40, if (i == 0) Color.White else cs.onSurface, if (i == 0) NRed else cs.surfaceContainerHighest)
+                    Spacer(Modifier.weight(1f))
+                    Text("%02d".format(i + 1), fontFamily = Mono, color = cs.onSurfaceVariant, fontSize = 12.sp)
+                }
                 Spacer(Modifier.weight(1f))
-                Text(m.title, color = fg, fontFamily = Mono, fontSize = 20.sp, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(m.sub, color = fg.copy(alpha = .6f), fontSize = 11.sp, lineHeight = 14.sp)
+                Text(m.title, fontFamily = Mono, fontSize = 17.sp, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(2.dp))
+                Text(m.sub, color = cs.onSurfaceVariant, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2)
             }
         }
-        item(span = { GridItemSpan(2) }) {
-            Text("Root gerekli · Magisk / KernelSU / APatch", Modifier.padding(top = 12.dp).fillMaxWidth(),
-                style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-        }
+    }
+}
+
+@Composable
+fun QuickTile(icon: ImageVector, label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val bg by animateColorAsState(if (on) NRed else cs.surfaceContainer, label = "qt")
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(bg).border(1.dp, if (on) NRed else cs.outline, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, label, tint = if (on) Color.White else cs.onSurface)
+        Spacer(Modifier.height(6.dp))
+        Text(label, fontSize = 11.sp, fontFamily = Mono, color = if (on) Color.White else cs.onSurface, maxLines = 1)
     }
 }

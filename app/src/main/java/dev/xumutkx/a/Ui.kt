@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -151,8 +154,32 @@ fun nSwitchColors() = SwitchDefaults.colors(
 )
 
 @Composable
-fun SwitchRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+fun IconBadge(icon: ImageVector, size: Int = 38, tint: Color = MaterialTheme.colorScheme.onSurface, bg: Color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+    Box(Modifier.size(size.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size((size * 0.52f).dp), tint = tint)
+    }
+}
+
+@Composable
+fun SettingRow(title: String, sub: String? = null, icon: ImageVector? = null, onClick: (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) { IconBadge(icon); Spacer(Modifier.width(14.dp)) }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
+        else if (onClick != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun SwitchRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!checked) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) { IconBadge(icon, tint = if (checked) Color.White else MaterialTheme.colorScheme.onSurface, bg = if (checked) NRed else MaterialTheme.colorScheme.surfaceContainerHighest); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -163,11 +190,11 @@ fun SwitchRow(title: String, sub: String? = null, checked: Boolean, onChange: (B
 
 /** Bir settings anahtarını okuyup root ile yazan anahtar. */
 @Composable
-fun SettingSwitch(title: String, ns: Ns, key: String, sub: String? = null, on: String = "1", off: String = "0", after: String = "") {
+fun SettingSwitch(title: String, ns: Ns, key: String, sub: String? = null, on: String = "1", off: String = "0", after: String = "", icon: ImageVector? = null) {
     val ctx = LocalContext.current
     val su = rememberSu()
     var v by remember { mutableStateOf(ctx.readSetting(ns, key) == on) }
-    SwitchRow(title, sub, v) { n ->
+    SwitchRow(title, sub, v, icon) { n ->
         v = n
         su(put(ns, key, if (n) on else off) + if (after.isNotEmpty()) "; $after" else "")
     }
@@ -233,3 +260,17 @@ fun Confirm(title: String, text: String, onYes: () -> Unit, onDismiss: () -> Uni
         dismissButton = { TextButton(onDismiss) { Text("VAZGEÇ", color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } },
     )
 }
+
+/** A'nın kendi tercihine bağlı anahtar. */
+@Composable
+fun FlagSwitch(title: String, key: String, sub: String? = null, icon: ImageVector? = null, onChange: (Boolean) -> Unit = {}) {
+    val ctx = LocalContext.current
+    var v by remember { mutableStateOf(Rules.flag(ctx, key)) }
+    SwitchRow(title, sub, v, icon) { v = it; Rules.setFlag(ctx, key, it); onChange(it) }
+}
+
+@Composable
+fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+
+@Composable
+fun NDivider() = HorizontalDivider(Modifier.padding(vertical = 2.dp), color = MaterialTheme.colorScheme.outlineVariant)

@@ -163,7 +163,13 @@ object ExtraHooks {
                         if (!custom.containsKey(vm)) return
                         val f = XposedHelpers.getObjectField(p.thisObject, "mResourceFactory")
                         val id = XposedHelpers.callMethod(f, "get", idIcon) as Int
-                        (p.args[0] as View).findViewById<ImageView>(id)?.setImageResource(android.R.drawable.ic_popup_sync)
+                        val res = when (custom[vm]) {
+                            "restart_recovery" -> android.R.drawable.ic_menu_manage
+                            "restart_download" -> android.R.drawable.stat_sys_download_done
+                            "soft_reboot" -> android.R.drawable.ic_menu_rotate
+                            else -> android.R.drawable.ic_popup_sync
+                        }
+                        (p.args[0] as View).findViewById<ImageView>(id)?.setImageResource(res)
                     }
                 }
             })

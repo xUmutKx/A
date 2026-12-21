@@ -335,7 +335,7 @@ fun QuickScreen() {
     Label(tr("Simple Indicator"))
     NCard {
         Hint(tr("Seçili ikonlar durum çubuğundan gizlenir."))
-        PillRow { SB_ICONS.forEach { (k, n) -> Pill(n, k in hidden) { if (k in hidden) hidden.remove(k) else hidden.add(k) } } }
+        PillRow { SB_ICONS.forEach { (k, n) -> Pill(n, k in hidden, icon = iconFor(k)) { if (k in hidden) hidden.remove(k) else hidden.add(k) } } }
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NButton(tr("Uygula"), Modifier.weight(1f)) {
                 su(if (hidden.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", hidden.joinToString(",")))
@@ -346,7 +346,16 @@ fun QuickScreen() {
     Label(tr("Saat · Pil"))
     NCard {
         SettingSwitch(tr("Saniyeyi göster"), Ns.SECURE, "clock_seconds", icon = Icons.Rounded.Timer)
-        SettingSwitch(tr("Pil yüzdesi"), Ns.SYSTEM, "status_bar_show_battery_percent", icon = Icons.Rounded.BatteryFull)
+        var iconOnly by remember {
+            mutableStateOf((ctx.readSetting(Ns.SYSTEM, "display_battery_percentage") ?: ctx.readSetting(Ns.SYSTEM, "status_bar_show_battery_percent")) != "1")
+        }
+        SwitchRow("Yalnızca pil simgesi", null, iconOnly, Icons.Rounded.BatteryFull) {
+            iconOnly = it
+            val v = if (it) "0" else "1"
+            su(put(Ns.SYSTEM, "status_bar_show_battery_percent", v) + "; " + put(Ns.SYSTEM, "display_battery_percentage", v))
+        }
+        val prefs = remember { ctx.hookPrefs() }
+        HOOK_GROUPS.flatMap { it.second }.firstOrNull { it.key == "sui_batt_nobolt" }?.let { HookRow(it, prefs) }
         SettingSwitch(tr("Ağ hızı (Samsung)"), Ns.SYSTEM, "show_network_speed", icon = Icons.Rounded.Speed)
         SettingSwitch(tr("Bildirim ikonları (Samsung)"), Ns.SYSTEM, "status_bar_show_notification_icon", icon = Icons.Rounded.Notifications)
     }

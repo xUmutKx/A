@@ -113,7 +113,7 @@ fun NCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Box(
         modifier
@@ -124,7 +124,10 @@ fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier,
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(tr(text), color = if (selected) cs.onPrimary else cs.onSurface, fontFamily = Mono, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) { Icon(icon, null, Modifier.size(16.dp), tint = if (selected) cs.onPrimary else cs.onSurface); Spacer(Modifier.width(6.dp)) }
+            Text(tr(text), color = if (selected) cs.onPrimary else cs.onSurface, fontFamily = Mono, fontSize = 13.sp)
+        }
     }
 }
 

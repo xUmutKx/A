@@ -47,7 +47,8 @@ fun NotifGroupScreen() {
     var all by remember { mutableStateOf(prefs.getBoolean("sui_no_grouping", false)) }
     var onlyPicked by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { apps = AppCache.load(ctx) }
-    fun save(s: Set<String>) { picked = s; prefs.edit().putString("ungroup_pkgs", s.joinToString(",")).apply() }
+    val uixOff = rememberUixOff()
+    fun save(s: Set<String>) { picked = s; prefs.edit().putString("ungroup_pkgs", s.joinToString(",")).apply(); if (s.isNotEmpty()) uixOff("sui_no_grouping") }
     // seçililer ekran açıldığında üstte; dokundukça satır yerinden oynamasın
     val sorted = remember(apps) { apps.orEmpty().sortedByDescending { it.pkg in picked } }
     val list = sorted.filter { (!onlyPicked || it.pkg in picked) && (q.isBlank() || it.label.contains(q, true) || it.pkg.contains(q, true)) }

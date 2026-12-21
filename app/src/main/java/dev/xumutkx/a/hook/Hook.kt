@@ -51,6 +51,9 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
             "com.sec.android.app.sbrowser" -> browser(lp.classLoader)
             "com.samsung.android.app.watchmanager" -> watchManager(lp.classLoader)
             "com.sec.android.app.launcher" -> launcher(lp.classLoader)
+            "com.samsung.android.dialer", "com.samsung.android.incallui", "com.samsung.android.app.telephonyui" -> if (on("call_rec")) safe("call_rec") {
+                cscString(lp.classLoader, { it == "CscFeature_VoiceCall_ConfigRecording" }) { "RecordingAllowed" }
+            }
             "com.sec.android.app.camera", "com.samsung.android.shealthmonitor", "com.sec.android.app.shealth",
             "com.sec.android.mimage.photoretouching", "com.samsung.android.sm_cn" -> safe("dex") { DexHooks.apply(lp.packageName, lp.classLoader) { on(it) } }
         }
@@ -374,6 +377,7 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
                 override fun beforeHookedMethod(p: MethodHookParam) { val s = p.args.getOrNull(1); if (s == "bluetooth" || s == "bluetooth_connected") p.result = false }
             })
         }
+        if (on("sui_batt_nobolt")) safe("sui_batt_nobolt") { hideBatteryMarks(cl) }
         if (on("sui_batt_text")) safe("sui_batt_text") {
             val c = cls("$sui.battery.BatteryMeterView")
             val vid = View.generateViewId()
@@ -385,7 +389,7 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
                     if (t == null) { t = android.widget.TextView(g.context).apply { id = vid; gravity = android.view.Gravity.CENTER }; g.addView(t) }
                     val lvl = XposedHelpers.getIntField(g, "mLevel")
                     val chg = runCatching { XposedHelpers.callMethod(g, "isCharging") as Boolean }.getOrDefault(false)
-                    t!!.text = (if (noSign) "$lvl" else "$lvl%") + (if (chg) "\u26A1\uFE0E" else "")
+                    t!!.text = (if (noSign) "$lvl" else "$lvl%") + (if (chg && !on("sui_batt_nobolt")) "\u26A1\uFE0E" else "")
                     t.setTextColor(XposedHelpers.getIntField(g, "mTextColor"))
                 }.let { }
             })
@@ -589,6 +593,31 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
         runCatching {
             XposedBridge.hookAllMethods(XposedHelpers.findClass("com.samsung.android.weather.domain.entity.forecast.ForecastProvider", cl), "dispatchByCountryCode", h)
         }
+    }
+
+    /** Pil çizilirken şarj / güç tasarrufu bayraklarını geçici olarak kapatır; çizimden sonra geri koyar. */
+    private fun hideBatteryMarks(cl: ClassLoader) {
+        val c = runCatching { XposedHelpers.findClass("com.android.systemui.battery.SamsungBatteryMeterDrawable", cl) }
+            .getOrElse { XposedHelpers.findClass("com.android.settingslib.graph.ThemedBatteryDrawable", cl) }
+        val mark = Regex("charging|powersav|directpower", RegexOption.IGNORE_CASE)
+        fun flags(o: Any) = o.javaClass.declaredFields
+            .filter { it.type == Boolean::class.javaPrimitiveType && !java.lang.reflect.Modifier.isStatic(it.modifiers) && mark.containsMatchIn(it.name) }
+            .onEach { it.isAccessible = true }.filter { it.getBoolean(o) }.map { it to o }
+        XposedBridge.hookAllMethods(c, "draw", object : XC_MethodHook() {
+            override fun beforeHookedMethod(p: MethodHookParam) {
+                runCatching {
+                    val d = p.thisObject
+                    val state = listOf("batteryState", "mBatteryState").firstNotNullOfOrNull { n -> runCatching { XposedHelpers.getObjectField(d, n) }.getOrNull() }
+                    val on = flags(d) + (state?.let { flags(it) } ?: emptyList())
+                    on.forEach { (f, o) -> f.setBoolean(o, false) }
+                    p.setObjectExtra("a_marks", on)
+                }
+            }
+            override fun afterHookedMethod(p: MethodHookParam) {
+                @Suppress("UNCHECKED_CAST")
+                (p.getObjectExtra("a_marks") as? List<Pair<java.lang.reflect.Field, Any>>)?.forEach { (f, o) -> runCatching { f.setBoolean(o, true) } }
+            }
+        })
     }
 
     /** SemCscFeature.getString(key[, def]) sonucunu koşula göre değiştirir. */

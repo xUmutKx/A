@@ -81,6 +81,7 @@ val HOOK_GROUPS = listOf(
         HookItem("sui_sb_top", "Durum çubuğu içeriğini üste hizala", null, Icons.Rounded.VerticalAlignTop),
         HookItem("sui_sb_pad", "Durum çubuğu yan boşlukları", null, Icons.Rounded.SpaceBar),
         HookItem("sui_batt_scale", "Pil simgesi boyutu", null, Icons.Rounded.BatteryFull),
+        HookItem("sui_batt_nobolt", "Pilde şarj / güç tasarrufu işaretini gizle", "LSPosed gerekir; One UI yenile", Icons.Rounded.OfflineBolt),
         HookItem("sui_batt_nosign", "Pil yüzdesinde % işaretini gizle", null, Icons.Rounded.Percent),
         HookItem("sui_batt_text", "Pil seviyesini yazıyla ekle", null, Icons.Rounded.Numbers),
         HookItem("sui_batt_text_nosign", "Pil yazısında % işaretini gizle", null, Icons.Rounded.Percent),
@@ -109,6 +110,7 @@ val HOOK_GROUPS = listOf(
         HookItem("set_official", "Telefon durumu: Resmi", "Root/özel yazılım uyarısını gizler", Icons.Rounded.VerifiedUser),
     ),
     "Uygulamalar" to listOf(
+        HookItem("call_rec", "Arama kaydını etkinleştir", "Telefon uygulamasında kayıt düğmesi. LSPosed kapsamında Telefon ve Arama uygulamalarını işaretle", Icons.Rounded.Mic),
         HookItem("app_dual_all", "Dual Messenger: tüm uygulamalar", null, Icons.Rounded.ContentCopy),
         HookItem("app_theme_trial", "Tema denemeleri hiç bitmesin", null, Icons.Rounded.Palette),
         HookItem("app_notes_all", "Samsung Notes: tüm AI özellikleri", null, Icons.Rounded.EditNote),
@@ -144,7 +146,8 @@ val HOOK_GROUPS = listOf(
 @Composable
 fun HookRow(h: HookItem, prefs: SharedPreferences, onToggle: (Boolean) -> Unit = {}) {
     var v by remember(h.key) { mutableStateOf(prefs.getBoolean(h.key, false)) }
-    SwitchRow(h.title, h.sub, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply(); onToggle(it) }
+    val uixOff = rememberUixOff()
+    SwitchRow(h.title, h.sub, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply(); if (it) uixOff(h.key); onToggle(it) }
     if (h.key == "sui_carrier" && v) {
         var cn by remember { mutableStateOf(prefs.getString("carrier_name", "") ?: "") }
         OutlinedTextField(cn, { cn = it; prefs.edit().putString("carrier_name", it).apply() }, Modifier.fillMaxWidth(), singleLine = true,
@@ -161,6 +164,9 @@ fun HookRow(h: HookItem, prefs: SharedPreferences, onToggle: (Boolean) -> Unit =
     }
 }
 
+/** Yalnızca saat ya da Çin yazılımı olanların işine yarayanlar: ayrı, kapalı bölümde. */
+private val NICHE = setOf("app_watch_region", "app_watch_gms", "app_weather_cn", "dex_smcn_official", "app_calendar_holiday", "app_mdec_cn", "fcm_unlimit")
+
 @Composable
 fun LsposedScreen() {
     val ctx = LocalContext.current
@@ -170,6 +176,7 @@ fun LsposedScreen() {
     var q by rememberSaveable { mutableStateOf("") }
     var onlyOn by rememberSaveable { mutableStateOf(false) }
     var rev by remember { mutableIntStateOf(0) }
+    var niche by rememberSaveable { mutableStateOf(false) }
     var askOff by remember { mutableStateOf(false) }
     val count = remember(rev) { HOOK_GROUPS.sumOf { g -> g.second.count { prefs.getBoolean(it.key, false) } } }
     Label("Durum")
@@ -193,18 +200,27 @@ fun LsposedScreen() {
         trailingIcon = { if (q.isNotEmpty()) IconButton({ q = "" }) { Icon(Icons.Rounded.Close, null) } },
         colors = nFieldColors(), shape = RoundedCornerShape(22.dp))
     Row(Modifier.padding(top = 10.dp)) { Pill(tr("Açık olanlar") + " ($count)", onlyOn) { onlyOn = !onlyOn } }
+    fun matches(h: HookItem) = (!onlyOn || prefs.getBoolean(h.key, false)) && (q.isBlank() || listOf(h.title, tr(h.title), h.sub ?: "", tr(h.sub ?: ""),
+        INFO[h.title]?.tr ?: "", INFO[h.title]?.en ?: "").any { it.contains(q.trim(), ignoreCase = true) })
     var found = 0
     HOOK_GROUPS.forEach { (group, items) ->
-        val shown = remember(q, onlyOn, L.en) {
-            items.filter { h ->
-                (!onlyOn || prefs.getBoolean(h.key, false)) && (q.isBlank() || listOf(h.title, tr(h.title), h.sub ?: "", tr(h.sub ?: ""),
-                    INFO[h.title]?.tr ?: "", INFO[h.title]?.en ?: "").any { it.contains(q.trim(), ignoreCase = true) })
-            }
-        }
+        val shown = remember(q, onlyOn, L.en) { items.filter { it.key !in NICHE && matches(it) } }
         if (shown.isNotEmpty()) {
             found += shown.size
             Label(group)
             NCard { shown.forEach { h -> key(h.key, rev) { HookRow(h, prefs) { rev++ } } } }
+        }
+    }
+    val extra = remember(q, onlyOn, L.en) { HOOK_GROUPS.flatMap { it.second }.filter { it.key in NICHE && matches(it) } }
+    if (extra.isNotEmpty()) {
+        found += extra.size
+        val open = niche || q.isNotBlank() || onlyOn
+        Label("Saat · Çin modeli")
+        NCard {
+            SettingRow("Çoğu telefonda gerekmeyenler", null, Icons.Rounded.Watch, onClick = { niche = !niche }) {
+                Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+            }
+            if (open) extra.forEach { h -> key(h.key, rev) { HookRow(h, prefs) { rev++ } } }
         }
     }
     if (found == 0) Hint("Sonuç yok")
@@ -266,9 +282,7 @@ fun BackupScreen() {
         }
         Spacer(Modifier.height(6.dp))
         NOutlined(tr("Good Lock yedeği → Samsung uygulamalarına geri yükle"), Modifier.fillMaxWidth()) {
-            scope.launch { Root.exec(SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
-                "[ -d /sdcard/A/samsung/$p ] && [ -d /data/data/$p ] && { am force-stop $p; u=\$(stat -c %u /data/data/$p); cp -rf /sdcard/A/samsung/$p/* /data/data/$p/; chown -R \$u:\$u /data/data/$p; restorecon -R /data/data/$p; }"
-            } + "; true") }
+            scope.launch { Root.exec(SAMSUNG_RESTORE) }
         }
     }
     Label("Geri dönüş noktaları")

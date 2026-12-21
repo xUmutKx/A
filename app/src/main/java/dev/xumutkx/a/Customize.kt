@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,13 +35,10 @@ private fun systemSlots(): List<String> = runCatching {
     r.getStringArray(r.getIdentifier("config_statusBarIcons", "array", "android")).toList()
 }.getOrDefault(SB_ICONS.map { it.first })
 
+private object TileCache { var tiles: List<String>? = null }
+
 private val TILE_SUGGESTIONS = listOf("wifi", "cell", "bt", "flashlight", "rotation", "dnd", "airplane", "hotspot", "location", "nfc",
     "dark", "battery", "custom(dev.xumutkx.a/.RefreshTile)", "custom(dev.xumutkx.a/.SysUiTile)", "custom(dev.xumutkx.a/.FixTile)")
-
-private fun tileName(spec: String) = when {
-    spec.startsWith("custom(") -> spec.removePrefix("custom(").removeSuffix(")").substringAfterLast('.')
-    else -> spec
-}
 
 @Composable
 fun IconLayoutScreen() {
@@ -54,16 +52,18 @@ fun IconLayoutScreen() {
         val saved = csv(prefs.getString("icon_order", "") ?: "")
         mutableStateOf(saved.filter { it in slots } + slots.filter { it !in saved })
     }
+    val blocked = remember { (ctx.readSetting(Ns.SECURE, "icon_blacklist") ?: "").split(',').toSet() }
     fun name(s: String) = SB_ICONS.firstOrNull { it.first == s }?.second?.let { tr(it) } ?: s
 
     Label("Hızlı panel kutucukları")
-    var tiles by remember { mutableStateOf<List<String>?>(null) }
+    var tiles by remember { mutableStateOf(TileCache.tiles) }
     var add by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         val cur = Root.exec("settings get secure sysui_qs_tiles").out.takeIf { it != "null" }.orEmpty()
         if (cur.isNotBlank() && Rules.str(ctx, "qs_backup").isBlank()) Rules.setStr(ctx, "qs_backup", cur)
         // parantez içindeki virgüller bölünmesin
         tiles = Regex("custom\\([^)]*\\)|[^,]+").findAll(cur).map { it.value }.toList()
+        TileCache.tiles = tiles
     }
     NCard {
         Hint(tr("Basılı tutup sürükle. İlk kurulumdaki düzen yedeklenir."))
@@ -77,9 +77,9 @@ fun IconLayoutScreen() {
                         row.forEach { s ->
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF2A2A2A)), contentAlignment = Alignment.Center) {
-                                    Text(tileName(s).take(2).uppercase(), color = Color.White, fontFamily = Mono, fontSize = 11.sp)
+                                    TileIcon(s)
                                 }
-                                Text(tileName(s), color = Color.White, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tileLabel(ctx, s), color = Color.White, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -88,13 +88,15 @@ fun IconLayoutScreen() {
             }
             Spacer(Modifier.height(8.dp))
             ReorderList(t, { tiles = it }) { s ->
-                Text(tileName(s), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TileIcon(s, 18, MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.width(10.dp))
+                Text(tileLabel(ctx, s), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton({ tiles = tiles.orEmpty() - s }) { Icon(Icons.Rounded.Close, tr("Kaldır"), tint = NRed) }
             }
             Spacer(Modifier.height(8.dp))
             Text(tr("Kutucuk ekle"), style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.height(6.dp))
-            PillRow { TILE_SUGGESTIONS.filter { it !in t }.forEach { s -> Pill("+ " + tileName(s)) { tiles = tiles.orEmpty() + s } } }
+            PillRow { TILE_SUGGESTIONS.filter { it !in t }.forEach { s -> Pill("+ " + tileLabel(ctx, s), icon = iconFor(s)) { tiles = tiles.orEmpty() + s } } }
             OutlinedTextField(add, { add = it.trim() }, Modifier.fillMaxWidth(), label = { Text(tr("Kutucuk adı")) }, singleLine = true, colors = nFieldColors(), textStyle = MonoStyle,
                 trailingIcon = { IconButton({ if (add.isNotBlank() && add !in t && '\'' !in add) { tiles = t + add; add = "" } }) { Icon(Icons.Rounded.Add, null) } })
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -111,11 +113,14 @@ fun IconLayoutScreen() {
     NCard {
         Hint(tr("Listenin üstü solda, altı sağda (saate yakın değil, pile yakın). LSPosed gerekir; uygulamak için One UI yenile."))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black).padding(10.dp), horizontalArrangement = Arrangement.End) {
-            order.filter { s -> SB_ICONS.any { it.first == s } }.takeLast(7).forEach { Text(name(it).take(3), color = Color.White, fontSize = 10.sp, fontFamily = Mono, modifier = Modifier.padding(start = 6.dp)) }
+            order.filter { s -> SB_ICONS.any { it.first == s } && s !in blocked }.takeLast(9).forEach { Icon(iconFor(it), name(it), Modifier.padding(start = 6.dp).size(14.dp), tint = Color.White) }
         }
         SwitchRow("Özel ikon sırası", null, on, Icons.Rounded.SwapHoriz) { on = it; prefs.edit().putBoolean("icon_order_on", it).putString("icon_order", order.joinToString(",")).apply() }
         if (on) {
-            ReorderList(order, { order = it; prefs.edit().putString("icon_order", it.joinToString(",")).apply() }) { s -> Text(name(s), Modifier.weight(1f), maxLines = 1) }
+            ReorderList(order, { order = it; prefs.edit().putString("icon_order", it.joinToString(",")).apply() }) { s ->
+                Icon(iconFor(s), null, Modifier.size(18.dp)); Spacer(Modifier.width(10.dp))
+                Text(name(s), Modifier.weight(1f), maxLines = 1)
+            }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NButton("One UI yenile", Modifier.weight(1f)) { su(REFRESH_ONEUI) }
@@ -143,14 +148,14 @@ fun powerItems(ctx: android.content.Context): List<String> {
 }
 
 @Composable
-private fun PowerGrid(labels: List<String>, onClick: ((Int) -> Unit)? = null) {
+private fun PowerGrid(labels: List<String>, icons: List<ImageVector>, onClick: ((Int) -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         labels.indices.chunked(3).forEach { row ->
             Row {
                 row.forEach { i ->
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).then(if (onClick != null) Modifier.clickable { onClick(i) } else Modifier), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(44.dp).clip(CircleShape).background(if (i == 0) NRed else Color(0xFF2A2A2A)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.PowerSettingsNew, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(icons[i], null, tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                         Text(tr(labels[i]), color = Color.White, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 2)
                     }
@@ -173,44 +178,74 @@ fun PowerMenuScreen() {
 
     Label("A güç menüsü")
     NCard {
-        PowerGrid(mine) { i -> ACTIONS.firstOrNull { it.name == mine[i] }?.let { if (it.danger) ask = it else su(it.cmd) } }
+        PowerGrid(mine, mine.map(::actIcon)) { i -> ACTIONS.firstOrNull { it.name == mine[i] }?.let { if (it.danger) ask = it else su(it.cmd) } }
         Spacer(Modifier.height(8.dp))
         NOutlined(if (editing) "Bitti" else "Düzenle", Modifier.fillMaxWidth()) { editing = !editing }
         if (editing) {
             Hint(tr("Basılı tutup sürükle."))
             ReorderList(mine, ::saveMine) { n ->
+                Icon(actIcon(n), null, Modifier.size(18.dp)); Spacer(Modifier.width(10.dp))
                 Text(tr(n), Modifier.weight(1f), maxLines = 1)
                 IconButton({ saveMine(mine - n) }) { Icon(Icons.Rounded.Close, tr("Kaldır"), tint = NRed) }
             }
             Spacer(Modifier.height(8.dp))
-            PillRow { ACTIONS.filter { it.name !in mine }.forEach { a -> Pill("+ " + tr(a.name)) { saveMine(mine + a.name) } } }
+            PillRow { ACTIONS.filter { it.name !in mine }.forEach { a -> Pill("+ " + tr(a.name), icon = actIcon(a.name)) { saveMine(mine + a.name) } } }
         }
     }
 
     Label("One UI güç menüsü (LSPosed)")
     var on by remember { mutableStateOf(prefs.getBoolean("pm_custom", false)) }
-    var order by remember {
-        val saved = csv(prefs.getString("pm_order", "") ?: "")
-        mutableStateOf(saved.ifEmpty { listOf("power", "restart", "emergency_call") })
+    val saved = remember { csv(prefs.getString("pm_order", "") ?: "") }
+    var order by remember { mutableStateOf(saved.ifEmpty { listOf("power", "restart", "emergency_call") }) }
+    // Telefonda şu an geçerli olan menü OneUIX'ten geliyorsa onu göster
+    var fromUix by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (on) return@LaunchedEffect
+        val v = readOneUix()?.let { j -> runCatching { parseOneUix(j) }.getOrNull() }?.firstOrNull { it.key == "pm_custom" }?.values?.get("pm_order")
+        if (v != null) { order = csv(v); fromUix = true }
     }
+    val uixOff = rememberUixOff()
     fun save(l: List<String>) { order = l; prefs.edit().putString("pm_order", l.joinToString(",")).apply() }
     fun label(n: String) = SEC_ACTIONS.firstOrNull { it.first == n }?.second ?: n
     NCard {
         Hint(tr("Yan tuşa uzun basınca açılan Samsung menüsü. Düğmeleri ekle, çıkar, sırala."))
-        PowerGrid(order.map { label(it) })
-        SwitchRow("Güç menüsünü değiştir", null, on, Icons.Rounded.PowerSettingsNew) { on = it; prefs.edit().putBoolean("pm_custom", it).apply(); save(order) }
+        PowerGrid(order.map { label(it) }, order.map(::iconFor))
+        if (fromUix && !on) Hint("Bu düzen OneUIX'ten okundu. Aşağıdaki anahtarı açarsan A devralır ve OneUIX'teki kapatılır.")
+        SwitchRow("Güç menüsünü değiştir", null, on, Icons.Rounded.PowerSettingsNew) { on = it; save(order); prefs.edit().putBoolean("pm_custom", it).apply(); if (it) uixOff("pm_custom") }
         if (on) {
             ReorderList(order, ::save) { n ->
+                Icon(iconFor(n), null, Modifier.size(18.dp)); Spacer(Modifier.width(10.dp))
                 Text(tr(label(n)), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton({ if (order.size > 1) save(order - n) }) { Icon(Icons.Rounded.Close, tr("Kaldır"), tint = NRed) }
             }
             Spacer(Modifier.height(8.dp))
-            PillRow { SEC_ACTIONS.filter { it.first !in order }.forEach { (n, l) -> Pill("+ " + tr(l)) { save(order + n) } } }
+            PillRow { SEC_ACTIONS.filter { it.first !in order }.forEach { (n, l) -> Pill("+ " + tr(l), icon = iconFor(n)) { save(order + n) } } }
             Spacer(Modifier.height(8.dp))
             NButton("One UI yenile", Modifier.fillMaxWidth()) { su(REFRESH_ONEUI) }
         }
     }
     ask?.let { a -> Confirm(a.name, "Bu işlem cihazı etkiler. Devam?", onYes = { su(a.cmd) }, onDismiss = { ask = null }) }
+}
+
+private fun actIcon(name: String): ImageVector = when (ACTIONS.firstOrNull { it.name == name }?.cmd) {
+    "svc power reboot || reboot" -> Icons.Rounded.RestartAlt
+    "setprop ctl.restart zygote" -> Icons.Rounded.Autorenew
+    "reboot recovery" -> Icons.Rounded.Build
+    "reboot bootloader" -> Icons.Rounded.Memory
+    "reboot download" -> Icons.Rounded.Download
+    "reboot -p" -> Icons.Rounded.PowerSettingsNew
+    "pkill -f com.android.systemui" -> Icons.Rounded.Refresh
+    "input keyevent 223" -> Icons.Rounded.Lock
+    "input keyevent 120" -> Icons.Rounded.Screenshot
+    "input keyevent 187" -> Icons.Rounded.Layers
+    "input keyevent 3" -> Icons.Rounded.Home
+    "input keyevent 4" -> Icons.Rounded.Undo
+    "input keyevent 219" -> Icons.Rounded.Assistant
+    "cmd statusbar expand-notifications" -> Icons.Rounded.Notifications
+    "cmd statusbar expand-settings" -> Icons.Rounded.Settings
+    "input keyevent 85" -> Icons.Rounded.PlayArrow
+    "input keyevent 87" -> Icons.Rounded.SkipNext
+    else -> Icons.Rounded.Bolt
 }
 
 // ───────────────────────── SES PANELİ ─────────────────────────

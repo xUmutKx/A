@@ -100,6 +100,9 @@ fun ThemeScreen() {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HexSection()
+            PanelColorsSection()
+            AppIconSection()
+            IconEditorSection()
             Label(tr("Yazı · mod"))
             NCard {
                 val fs = ctx.readSetting(Ns.SYSTEM, "font_scale")?.toFloatOrNull() ?: 1f

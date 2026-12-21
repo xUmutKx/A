@@ -172,6 +172,11 @@ A aynı zamanda bir LSPosed modülü (Xposed API 82). LSPosed Manager → Modül
 | Kilit ekranı ayarları · Hex renkleri (fabricated overlay, Android 14+) | 🟡 One UI renklerin yalnızca bir kısmını buradan alır |
 | OneUIX'te açık ayarları görüp A'ya aktarma | 🟡 aktardıktan sonra OneUIX'i kapat |
 | Samsung Rutinler'deki rutinleri görme | 🟡 salt okunur |
+| Panel renkleri (hızlı panel, ses paneli, bildirim); telefonda olmayan renk atlanır | 🟡 fabricated overlay |
+| Yalnızca pil simgesi · şarj / güç tasarrufu işaretini gizleme | ✅ / LSPosed |
+| Samsung Telefon'da arama kaydı düğmesi | LSPosed (kapsamda Telefon uygulamalarını işaretle) |
+| A'da açılan özelliği OneUIX'te kapatma (ilk hali `/sdcard/A/oneuix-preference.bak.json`) | ✅ |
+| Seçilebilir uygulama ikonu + ikon düzenleyici (renk / resim, ana ekrana kısayol) | ✅ |
 
 **Bir ayar geri kapanmazsa:** riskli ayarlar (gezinme çubuğunu gizleme, çözünürlük, DPI) 15 sn içinde onaylanmazsa kendiliğinden geri döner. Ayrıca ana ekrandaki **Kurtar** kutucuğu veya hızlı ayarlardaki **A Fix** kutucuğu çubukları, çözünürlüğü, gizli ikonları ve Hex renklerini sıfırlar. Root terminalinden: `settings delete global policy_control`.
 

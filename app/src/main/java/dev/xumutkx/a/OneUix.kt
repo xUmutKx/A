@@ -1,6 +1,14 @@
 package dev.xumutkx.a
 
 import android.content.SharedPreferences
+import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /** OneUIX modülünde açık olan bir ayar ve A'daki karşılığı. */
@@ -82,6 +90,7 @@ private val UIX = listOf(
     Map1("other.hideAppsSearchBar", "lau_search"),
     Map1("other.removeShortcutBadge", "lau_badge"),
     Map1("other.modifyDockBottomPadding", "lau_dock", values = listOf(Triple("other.dockBottomPaddingDp", "lau_dock_dp", 1f))),
+    Map1("call.supportVoiceCallRecording", "call_rec", true),
     Map1("other.bypassWatchPairingRegionCheck", "app_watch_region"),
     Map1("other.supplementChinaWearOsGms", "app_watch_gms"),
 )
@@ -129,4 +138,49 @@ fun applyOneUix(prefs: SharedPreferences, items: List<UixItem>) {
 }
 
 /** LSPosed uzak dosyası ya da uygulamanın kendi klasörü. */
-const val ONEUIX_FIND = "f=\$(find /data/adb /data/misc /data/data/io.github.soclear.oneuix -type f -name preference.json 2>/dev/null | grep -i oneuix | head -1); [ -n \"\$f\" ] && cat \"\$f\""
+private const val ONEUIX_PATH = "f=\$(find /data/adb /data/misc /data/data/io.github.soclear.oneuix -type f -name preference.json 2>/dev/null | grep -i oneuix | head -1)"
+const val ONEUIX_FIND = "$ONEUIX_PATH; [ -n \"\$f\" ] && cat \"\$f\""
+
+suspend fun readOneUix(): String? = Root.exec(Root.global(ONEUIX_FIND)).out.takeIf { it.trimStart().startsWith("{") }
+
+private val uixLock = Mutex()
+
+/**
+ * A'da açılan özelliğin OneUIX'teki karşılığını kapatır (ikisi aynı yere hook atmasın).
+ * Dosya yerinde yazılır (sahibi ve SELinux etiketi korunur), ilk hali yedeklenir. Kapatılan sayısını döndürür.
+ */
+suspend fun turnOffInOneUix(keys: Set<String>): Int = uixLock.withLock {
+    val json = readOneUix() ?: return 0
+    val root = runCatching { JSONObject(json) }.getOrNull() ?: return 0
+    var n = 0
+    fun set(path: String, value: Any) {
+        var o = root
+        val parts = path.split('.')
+        parts.dropLast(1).forEach { p -> o = o.optJSONObject(p) ?: JSONObject().also { o.put(p, it) } }
+        o.put(parts.last(), value)
+        n++
+    }
+    UIX.filter { it.key in keys && (at(root, it.path) as? Boolean ?: it.def) }.forEach { set(it.path, false) }
+    if ("sui_no_grouping" in keys && at(root, "systemUI.notification.disableNotificationGrouping") == true) set("systemUI.notification.disableNotificationGrouping", false)
+    if ("pm_custom" in keys && at(root, "systemUI.other.customPowerMenu") == true) set("systemUI.other.customPowerMenu", false)
+    if ("app_nfc_filter" in keys && (at(root, "other.nfcFilterMode") as? Int ?: 0) > 0) set("other.nfcFilterMode", 0)
+    if (n == 0) return 0
+    val b64 = android.util.Base64.encodeToString(root.toString().toByteArray(), android.util.Base64.NO_WRAP)
+    val r = Root.exec(Root.global("$ONEUIX_PATH; [ -n \"\$f\" ] || exit 1; mkdir -p /data/media/0/A; " +
+        "[ -f /data/media/0/A/oneuix-preference.bak.json ] || cp \"\$f\" /data/media/0/A/oneuix-preference.bak.json; " +
+        "echo $b64 | base64 -d > \"\$f\" && am force-stop io.github.soclear.oneuix"))
+    if (r.ok) n else 0
+}
+
+/** Anahtar açıldığında OneUIX'tekini de kapatan yardımcı. */
+@Composable
+fun rememberUixOff(): (String) -> Unit {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return remember {
+        { key: String ->
+            scope.launch { if (turnOffInOneUix(setOf(key)) > 0) Toast.makeText(ctx, tr("OneUIX'te de kapatıldı"), Toast.LENGTH_SHORT).show() }
+            Unit
+        }
+    }
+}

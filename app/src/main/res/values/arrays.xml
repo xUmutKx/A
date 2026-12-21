@@ -20,6 +20,9 @@
         <item>com.sec.android.app.sbrowser</item>
         <item>com.samsung.android.app.watchmanager</item>
         <item>com.sec.android.app.launcher</item>
+        <item>com.samsung.android.dialer</item>
+        <item>com.samsung.android.incallui</item>
+        <item>com.samsung.android.app.telephonyui</item>
         <item>com.sec.android.app.camera</item>
         <item>com.samsung.android.shealthmonitor</item>
         <item>com.sec.android.app.shealth</item>

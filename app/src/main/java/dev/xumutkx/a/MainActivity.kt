@@ -69,6 +69,9 @@ val MODULES = listOf(
     Mod("shell", "Shell", "Root konsol", Icons.Rounded.Terminal),
 )
 
+/** Açılış animasyonları süreç başına bir kez oynar. */
+private object Intro { var splash = false; var cards = false }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,7 +89,7 @@ class MainActivity : ComponentActivity() {
             }
             ATheme(dark) {
                 var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false)) }
-                var splash by rememberSaveable { mutableStateOf(true) }
+                var splash by rememberSaveable { mutableStateOf(!Intro.splash) }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     DotGrid(Modifier.fillMaxSize())
                     AnimatedContent(
@@ -94,7 +97,7 @@ class MainActivity : ComponentActivity() {
                         transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(300)) }, label = "root"
                     ) { s ->
                         when (s) {
-                            0 -> Splash { splash = false }
+                            0 -> Splash { splash = false; Intro.splash = true }
                             1 -> Onboarding { onboarded = true; prefs.edit().putBoolean("onboarded", true).apply() }
                             else -> App(dark) { dark = it; prefs.edit().putBoolean("dark", it).apply() }
                         }
@@ -112,9 +115,9 @@ fun Splash(done: () -> Unit) {
     val scale = remember { Animatable(0.6f) }
     val dot = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 260f))
-        dot.animateTo(1f, tween(260))
-        delay(350); done()
+        scale.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 600f))
+        dot.animateTo(1f, tween(150))
+        delay(100); done()
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.scale(scale.value)) {
@@ -279,9 +282,9 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
     val su = rememberSu()
     var curtain by remember { mutableStateOf(false) }
     var keep by remember { mutableStateOf(Rules.flag(ctx, "keep_on_global")) }
-    var shown by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(Intro.cards) }
     var q by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(Unit) { shown = true }
+    LaunchedEffect(Unit) { shown = true; delay(800); Intro.cards = true }
     val results = remember(q, L.en) {
         if (q.isBlank()) emptyList() else SEARCH_INDEX.entries.filter { (t, _) ->
             val info = INFO[t]
@@ -353,7 +356,7 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
             }
         }
         if (q.isBlank()) itemsIndexed(MODULES) { i, m ->
-            val a by animateFloatAsState(if (shown) 1f else 0f, tween(380, delayMillis = 40 * i), label = "in")
+            val a by animateFloatAsState(if (shown) 1f else 0f, tween(300, delayMillis = 25 * minOf(i, 8)), label = "in")
             val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             val down by src.collectIsPressedAsState()
             val zoom by animateFloatAsState(if (down) 0.95f else 1f, spring(dampingRatio = 0.55f), label = "card")

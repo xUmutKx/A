@@ -35,6 +35,20 @@ fun Context.hookPrefs(): SharedPreferences = try {
 
 data class HookItem(val key: String, val title: String, val sub: String?, val icon: ImageVector)
 
+data class HookField(val key: String, val label: String, val def: String, val single: Boolean = true)
+
+val HOOK_INPUTS: Map<String, List<HookField>> = mapOf(
+    "sui_sb_pad" to listOf(HookField("sb_pad_l", "Sol boşluk (dp)", "10"), HookField("sb_pad_r", "Sağ boşluk (dp)", "10")),
+    "sui_batt_scale" to listOf(HookField("batt_sx", "Genişlik %", "100"), HookField("batt_sy", "Yükseklik %", "100")),
+    "sui_clock_scale" to listOf(HookField("clock_scale", "Boyut %", "100")),
+    "sui_clock_fmt" to listOf(HookField("clock_fmt", "Kalıp (örn. HH:mm:ss)", "HH:mm")),
+    "sui_notif_max" to listOf(HookField("notif_max", "Simge sayısı", "4")),
+    "sui_ongoing_media" to listOf(HookField("ongoing_pkgs", "Paket adları (virgülle)", "", false)),
+    "app_nfc_filter" to listOf(HookField("nfc_mode", "Mod: 1=listedekini engelle, 2=sadece listedekine izin", "1"), HookField("nfc_cards", "Kart UID'leri (HEX, virgülle)", "", false)),
+    "app_br_country" to listOf(HookField("br_country", "Ülke kodu", "US")),
+    "app_watch_region" to listOf(HookField("watch_mode", "Wear OS: 0=normal, 1=Çin, 2=Global", "0")),
+)
+
 val HOOK_GROUPS = listOf(
     "Sistem" to listOf(
         HookItem("no_72h_pin", "72 saatte bir PIN sorma", "Güçlü kimlik doğrulama zamanlayıcısını kapatır", Icons.Rounded.Pin),
@@ -61,6 +75,27 @@ val HOOK_GROUPS = listOf(
         HookItem("sui_aod_no_sb", "AOD'de durum çubuğunu gizle", null, Icons.Rounded.VisibilityOff),
         HookItem("sui_aod_bright", "AOD parlaklık sınırını kaldır", null, Icons.Rounded.BrightnessHigh),
         HookItem("sui_flashlight_low", "Düşük pilde feneri engelleme", null, Icons.Rounded.FlashlightOn),
+        HookItem("sui_sb_top", "Durum çubuğu içeriğini üste hizala", null, Icons.Rounded.VerticalAlignTop),
+        HookItem("sui_sb_pad", "Durum çubuğu yan boşlukları", null, Icons.Rounded.SpaceBar),
+        HookItem("sui_batt_scale", "Pil simgesi boyutu", null, Icons.Rounded.BatteryFull),
+        HookItem("sui_batt_nosign", "Pil yüzdesinde % işaretini gizle", null, Icons.Rounded.Percent),
+        HookItem("sui_batt_text", "Pil seviyesini yazıyla ekle", null, Icons.Rounded.Numbers),
+        HookItem("sui_batt_text_nosign", "Pil yazısında % işaretini gizle", null, Icons.Rounded.Percent),
+        HookItem("sui_clock_sec", "Saati saniyeli göster", null, Icons.Rounded.Timer),
+        HookItem("sui_clock_scale", "Saat yazı boyutu", null, Icons.Rounded.FormatSize),
+        HookItem("sui_clock_fmt", "Saat biçimi (özel)", null, Icons.Rounded.Schedule),
+        HookItem("sui_hide_secfolder", "Güvenli Klasör simgesini gizle", null, Icons.Rounded.FolderOff),
+        HookItem("sui_bt_icon", "Bluetooth simgesini geri getir", null, Icons.Rounded.Bluetooth),
+        HookItem("sui_notif_max", "Durum çubuğu bildirim simgesi sayısı", null, Icons.Rounded.Notifications),
+        HookItem("sui_notif_color", "Renkli bildirim simgeleri", null, Icons.Rounded.Palette),
+        HookItem("sui_netspeed", "Ağ hızını gerçek zamanlı göster", null, Icons.Rounded.NetworkCheck),
+        HookItem("sui_qs_5g", "Hızlı ayarlarda 5G kutucuğu", null, Icons.Rounded.SignalCellular4Bar),
+        HookItem("sui_qs_chunk", "Kutucuk bölümünü hep açık tut", null, Icons.Rounded.UnfoldMore),
+        HookItem("sui_qs_eraser", "Ses silici bannerını gizle", null, Icons.Rounded.MusicOff),
+        HookItem("sui_aod_wall", "AOD: sadece duvar kâğıdı", null, Icons.Rounded.Wallpaper),
+        HookItem("sui_aod_charge", "AOD: şarj bilgisini gizle", null, Icons.Rounded.BatteryChargingFull),
+        HookItem("sui_aod_lunar", "AOD/Kilit: ay takvimi", null, Icons.Rounded.Event),
+        HookItem("sui_ongoing_media", "Medya devam eden etkinliğini gizle", null, Icons.Rounded.PlayDisabled),
     ),
     "Ayarlar" to listOf(
         HookItem("set_peak_refresh", "Geliştirici: “En yüksek yenileme hızını zorla”", null, Icons.Rounded.Speed),
@@ -74,6 +109,22 @@ val HOOK_GROUPS = listOf(
         HookItem("app_dual_all", "Dual Messenger: tüm uygulamalar", null, Icons.Rounded.ContentCopy),
         HookItem("app_theme_trial", "Tema denemeleri hiç bitmesin", null, Icons.Rounded.Palette),
         HookItem("app_notes_all", "Samsung Notes: tüm AI özellikleri", null, Icons.Rounded.EditNote),
+        HookItem("app_msg_rcs", "Mesajlar: RCS’i aç", null, Icons.Rounded.Chat),
+        HookItem("app_msg_spam", "Mesajlar: spam/engelleme özellikleri", null, Icons.Rounded.Block),
+        HookItem("app_myfiles_update", "Dosyalarım: güncelleme yönlendirmesini düzelt", null, Icons.Rounded.FolderOpen),
+        HookItem("app_nfc_filter", "NFC: kart filtresi", null, Icons.Rounded.Nfc),
+        HookItem("app_weather_cn", "Hava durumu: Çin sağlayıcısı", null, Icons.Rounded.WbCloudy),
+        HookItem("app_calendar_holiday", "Takvim: yerel tatil gösterimi", null, Icons.Rounded.CalendarMonth),
+        HookItem("app_mdec_cn", "Diğer cihazlarda arama/SMS", null, Icons.Rounded.Devices),
+        HookItem("app_sketch_wm", "SketchBook: AI filigranı kaldır", null, Icons.Rounded.Brush),
+        HookItem("app_spen_google", "S Pen çeviri: Google", null, Icons.Rounded.Translate),
+        HookItem("app_gallery_all", "Galeri: tüm ayarlar", null, Icons.Rounded.PhotoLibrary),
+        HookItem("app_gallery_nostudio", "Galeri: Studio menüsünü gizle", null, Icons.Rounded.VideoLibrary),
+        HookItem("app_br_speed", "Tarayıcı: daha fazla oynatma hızı", null, Icons.Rounded.Speed),
+        HookItem("app_br_country", "Tarayıcı: ülke kodu", null, Icons.Rounded.Public),
+        HookItem("app_br_customtab", "Tarayıcı: özel sekmeyi normal aç", null, Icons.Rounded.OpenInBrowser),
+        HookItem("app_watch_region", "Watch: bölge kontrolünü atla", null, Icons.Rounded.Watch),
+        HookItem("app_watch_gms", "Watch: Çin Wear OS GMS paketi", null, Icons.Rounded.Download),
     ),
 )
 
@@ -107,6 +158,11 @@ fun LsposedScreen() {
                     var cn by remember { mutableStateOf(prefs.getString("carrier_name", "") ?: "") }
                     OutlinedTextField(cn, { cn = it; prefs.edit().putString("carrier_name", it).apply() }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(tr("Operatör adı")) }, colors = nFieldColors())
+                }
+                if (v && h.key in HOOK_INPUTS) HOOK_INPUTS[h.key]!!.forEach { f ->
+                    var t by remember(f.key) { mutableStateOf(prefs.getString(f.key, f.def) ?: f.def) }
+                    OutlinedTextField(t, { t = it; prefs.edit().putString(f.key, it).apply() }, Modifier.fillMaxWidth(), singleLine = f.single,
+                        label = { Text(tr(f.label)) }, colors = nFieldColors())
                 }
                 if (h.key == "keep_open_max" && v) {
                     var n by remember { mutableStateOf(prefs.getString("keep_open_num", "10") ?: "10") }

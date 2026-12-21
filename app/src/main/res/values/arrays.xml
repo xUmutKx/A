@@ -8,5 +8,16 @@
         <item>com.samsung.android.da.daagent</item>
         <item>com.samsung.android.themecenter</item>
         <item>com.samsung.android.app.notes</item>
+        <item>com.samsung.android.messaging</item>
+        <item>com.sec.android.app.myfiles</item>
+        <item>com.android.nfc</item>
+        <item>com.sec.android.daemonapp</item>
+        <item>com.samsung.android.calendar</item>
+        <item>com.samsung.android.mdecservice</item>
+        <item>com.samsung.android.app.sketchbook</item>
+        <item>com.samsung.android.service.airviewdictionary</item>
+        <item>com.sec.android.gallery3d</item>
+        <item>com.sec.android.app.sbrowser</item>
+        <item>com.samsung.android.app.watchmanager</item>
     </string-array>
 </resources>

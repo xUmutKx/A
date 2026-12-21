@@ -35,6 +35,19 @@ class Hook : IXposedHookLoadPackage {
                 XposedHelpers.findAndHookMethod("com.samsung.android.thememanager.period.ThemeNotiUtils", lp.classLoader, "setTrialExpiredPackage", String::class.java, XC_MethodReplacement.DO_NOTHING)
             }
             "com.samsung.android.app.notes" -> if (on("app_notes_all")) notes(lp.classLoader)
+            "com.samsung.android.messaging" -> messaging(lp.classLoader)
+            "com.sec.android.app.myfiles" -> if (on("app_myfiles_update")) safe("app_myfiles_update") { myFiles() }
+            "com.android.nfc" -> if (on("app_nfc_filter")) safe("app_nfc_filter") { nfc(lp.classLoader) }
+            "com.sec.android.daemonapp" -> if (on("app_weather_cn")) safe("app_weather_cn") { weather(lp.classLoader) }
+            "com.samsung.android.calendar" -> if (on("app_calendar_holiday")) safe("app_calendar_holiday") { cscString(lp.classLoader, { it == "CscFeature_Calendar_EnableLocalHolidayDisplay" }) { "CHINA" } }
+            "com.samsung.android.mdecservice" -> if (on("app_mdec_cn")) safe("app_mdec_cn") {
+                XposedHelpers.findAndHookMethod("com.samsung.android.mdeccommon.utils.SimUtils", lp.classLoader, "isChinaSIMActive", Context::class.java, XC_MethodReplacement.returnConstant(false))
+            }
+            "com.samsung.android.app.sketchbook" -> if (on("app_sketch_wm")) sketchbook(lp.classLoader)
+            "com.samsung.android.service.airviewdictionary" -> if (on("app_spen_google")) spenTranslate(lp.classLoader)
+            "com.sec.android.gallery3d" -> if (on("app_gallery_all")) gallery(lp.classLoader)
+            "com.sec.android.app.sbrowser" -> browser(lp.classLoader)
+            "com.samsung.android.app.watchmanager" -> watchManager(lp.classLoader)
         }
         if (on("rotation_all")) safe("rotation_all") {
             XposedHelpers.findAndHookMethod("com.android.internal.view.RotationPolicy", lp.classLoader, "areAllRotationsAllowed",
@@ -103,6 +116,7 @@ class Hook : IXposedHookLoadPackage {
 
     // ───────── SystemUI ─────────
     private fun systemUi(cl: ClassLoader) {
+        systemUi2(cl)
         if (on("sui_no_emergency")) safe("sui_no_emergency") {
             XposedHelpers.findAndHookMethod("com.android.keyguard.EmergencyButtonController", cl, "updateEmergencyCallButton", object : XC_MethodReplacement() {
                 override fun replaceHookedMethod(p: MethodHookParam): Any? {
@@ -248,6 +262,459 @@ class Hook : IXposedHookLoadPackage {
             val c = XposedHelpers.findClass("com.samsung.android.settings.deviceinfo.SecDeviceInfoUtils", cl)
             XposedBridge.hookAllMethods(c, "isPhoneStatusUnlocked", XC_MethodReplacement.returnConstant(false))
             XposedBridge.hookAllMethods(c, "checkRootingCondition", XC_MethodReplacement.returnConstant(false))
+        }
+    }
+
+    // ───────── SystemUI 2: durum çubuğu, saat, pil, AOD, QS ─────────
+    private fun systemUi2(cl: ClassLoader) {
+        val sui = "com.android.systemui"
+        fun cls(n: String) = XposedHelpers.findClass(n, cl)
+        fun fstr(k: String, d: String): String { prefs.reload(); return prefs.getString(k, d) ?: d }
+
+        if (on("sui_sb_top")) safe("sui_sb_top") {
+            XposedBridge.hookAllMethods(cls("$sui.statusbar.phone.IndicatorBasicGardener"), "updateGarden", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) {
+                    val v = p.thisObject.let { XposedHelpers.getObjectField(it, "gardenName") }
+                    val res = android.app.AndroidAppHelper.currentApplication()?.resources ?: return
+                    if (res.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT && v == "PhoneStatusBarViewController")
+                        (XposedHelpers.callMethod(p.thisObject, "getCameraTopMarginContainerMarginLayoutParams") as? android.view.ViewGroup.MarginLayoutParams)?.topMargin = 0
+                }
+            })
+        }
+        if (on("sui_sb_pad")) safe("sui_sb_pad") {
+            for (n in listOf("IndicatorGardenAlgorithmCenterCutout", "IndicatorGardenAlgorithmNoCutout", "IndicatorGardenAlgorithmSidelingCenterCutout")) runCatching {
+                val c = cls("$sui.statusbar.phone.$n")
+                for ((m, k) in listOf("calculateLeftPadding" to "sb_pad_l", "calculateRightPadding" to "sb_pad_r")) runCatching {
+                    XposedBridge.hookAllMethods(c, m, object : XC_MethodHook() {
+                        override fun beforeHookedMethod(p: MethodHookParam) {
+                            val dp = int(k, 10)
+                            val density = runCatching { XposedHelpers.getObjectField(XposedHelpers.getObjectField(p.thisObject, "inputProperties"), "density") as Float }.getOrDefault(1f)
+                            p.result = Math.round(dp * density)
+                        }
+                    })
+                }
+            }
+        }
+        if (on("sui_batt_scale")) safe("sui_batt_scale") {
+            val c = cls("$sui.battery.BatteryMeterView")
+            XposedBridge.hookAllMethods(c, "scaleBatteryMeterViewsLegacy", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) = runCatching {
+                    val iv = XposedHelpers.getObjectField(p.thisObject, "mBatteryIconView") as android.widget.ImageView
+                    iv.scaleType = android.widget.ImageView.ScaleType.FIT_XY
+                    val lp = iv.layoutParams
+                    lp.width = (lp.width * int("batt_sx", 100) / 100f).toInt(); lp.height = (lp.height * int("batt_sy", 100) / 100f).toInt()
+                    iv.layoutParams = lp
+                }.let { }
+            })
+        }
+        if (on("sui_batt_nosign")) safe("sui_batt_nosign") {
+            val app = android.app.AndroidAppHelper.currentApplication()
+            val sdk = android.os.Build.VERSION.SDK_INT
+            val name = "status_bar_settings_" + (if (sdk == 34) "uniform_" else "") + "battery_meter_format"
+            val id = app?.resources?.getIdentifier(name, "string", sui) ?: 0
+            if (id != 0) XposedHelpers.findAndHookMethod(android.content.res.Resources::class.java, "getString", Int::class.javaPrimitiveType, object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) { if (p.args[0] == id) p.result = "%d" }
+            })
+        }
+        if (on("sui_clock_sec")) safe("sui_clock_sec") {
+            runCatching {
+                XposedBridge.hookAllMethods(cls("$sui.statusbar.policy.QSClockQuickStarHelper"), "updateSecondsClockHandler", object : XC_MethodHook() {
+                    override fun afterHookedMethod(p: MethodHookParam) = runCatching {
+                        if (XposedHelpers.getObjectField(p.thisObject, "mSecondsHandler") == null) {
+                            val h = android.os.Handler(android.os.Looper.myLooper()!!)
+                            XposedHelpers.setObjectField(p.thisObject, "mSecondsHandler", h)
+                            h.post(XposedHelpers.getObjectField(p.thisObject, "mSecondTick") as Runnable)
+                        }
+                    }.let { }
+                })
+            }
+            runCatching {
+                XposedBridge.hookAllMethods(cls("$sui.statusbar.policy.QSClockBellTower"), "<init>", object : XC_MethodHook() {
+                    override fun afterHookedMethod(p: MethodHookParam) = runCatching {
+                        val h = XposedHelpers.getObjectField(p.thisObject, "mHandler") as android.os.Handler
+                        val u = XposedHelpers.getObjectField(p.thisObject, "mUpdateNotifyNewClockTime") as Runnable
+                        h.post(object : Runnable { override fun run() { u.run(); h.postAtTime(this, android.os.SystemClock.uptimeMillis() + 1000 - System.currentTimeMillis() % 1000) } })
+                    }.let { }
+                })
+            }
+            runCatching {
+                XposedBridge.hookAllMethods(cls("$sui.statusbar.policy.QSClockIndicatorViewController"), "onViewAttached", object : XC_MethodHook() {
+                    override fun afterHookedMethod(p: MethodHookParam) { (XposedHelpers.getObjectField(p.thisObject, "view") as? android.widget.TextView)?.fontFeatureSettings = "tnum" }
+                })
+            }
+        }
+        if (on("sui_clock_scale")) safe("sui_clock_scale") {
+            XposedBridge.hookAllMethods(cls("$sui.statusbar.policy.QSClockIndicatorViewController"), "onDensityOrFontScaleChanged", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) = runCatching {
+                    val v = XposedHelpers.getObjectField(p.thisObject, "view") as android.widget.TextView
+                    val sc = int("clock_scale", 100) / 100f
+                    v.post { v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, v.textSize * sc) }
+                }.let { }
+            })
+        }
+        if (on("sui_clock_fmt")) safe("sui_clock_fmt") {
+            XposedBridge.hookAllMethods(cls("$sui.statusbar.policy.QSClockIndicatorView"), "notifyTimeChanged", object : XC_MethodReplacement() {
+                override fun replaceHookedMethod(p: MethodHookParam): Any? {
+                    val t = runCatching { java.text.SimpleDateFormat(fstr("clock_fmt", "HH:mm"), java.util.Locale.getDefault()).format(java.util.Date()) }.getOrDefault("--")
+                    (p.thisObject as android.widget.TextView).apply { text = t; contentDescription = t }
+                    return null
+                }
+            })
+        }
+        if (on("sui_hide_secfolder")) safe("sui_hide_secfolder") {
+            XposedBridge.hookAllMethods(cls("$sui.statusbar.phone.ui.StatusBarIconControllerImpl"), "setIcon", object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) { if (p.args.firstOrNull() == "secure_folder") p.result = null }
+            })
+        }
+        if (on("sui_bt_icon")) safe("sui_bt_icon") {
+            XposedBridge.hookAllMethods(cls("$sui.statusbar.phone.ui.StatusBarIconControllerImpl"), "hideBySimplification", object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) { val s = p.args.getOrNull(1); if (s == "bluetooth" || s == "bluetooth_connected") p.result = false }
+            })
+        }
+        if (on("sui_batt_text")) safe("sui_batt_text") {
+            val c = cls("$sui.battery.BatteryMeterView")
+            val vid = View.generateViewId()
+            val noSign = on("sui_batt_text_nosign")
+            XposedBridge.hookAllMethods(c, "scaleBatteryMeterViewsLegacy", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) = runCatching {
+                    val g = p.thisObject as android.view.ViewGroup
+                    var t = g.findViewById<android.widget.TextView>(vid)
+                    if (t == null) { t = android.widget.TextView(g.context).apply { id = vid; gravity = android.view.Gravity.CENTER }; g.addView(t) }
+                    val lvl = XposedHelpers.getIntField(g, "mLevel")
+                    val chg = runCatching { XposedHelpers.callMethod(g, "isCharging") as Boolean }.getOrDefault(false)
+                    t!!.text = (if (noSign) "$lvl" else "$lvl%") + (if (chg) "\u26A1\uFE0E" else "")
+                    t.setTextColor(XposedHelpers.getIntField(g, "mTextColor"))
+                }.let { }
+            })
+            XposedBridge.hookAllMethods(c, "updateColors", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) = runCatching {
+                    (p.thisObject as android.view.ViewGroup).findViewById<android.widget.TextView>(vid)?.setTextColor(XposedHelpers.getIntField(p.thisObject, "mTextColor"))
+                }.let { }
+            })
+        }
+        if (on("sui_notif_max")) safe("sui_notif_max") {
+            val c = cls("$sui.statusbar.phone.NotificationIconContainer")
+            XposedBridge.hookAllMethods(c, "shouldForceOverflow", object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) { val i = p.args.lastIndex; if (p.args[i] is Int) p.args[i] = int("notif_max", 4) }
+            })
+            XposedBridge.hookAllMethods(c, "initResources", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) { runCatching { XposedHelpers.setIntField(p.thisObject, "mMaxStaticIcons", Int.MAX_VALUE) } }
+            })
+        }
+        if (on("sui_notif_color")) safe("sui_notif_color") {
+            val app = android.app.AndroidAppHelper.currentApplication()
+            val cid = app.resources.getIdentifier("notificationIcons", "id", sui)
+            val sid = app.resources.getIdentifier("status_bar_icon_size", "dimen", sui)
+            if (cid != 0 && sid != 0) XposedBridge.hookAllMethods(cls("$sui.statusbar.StatusBarIconView"), "getIcon", object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) = runCatching {
+                    val v = p.thisObject as android.widget.ImageView
+                    if ((v.parent as? View)?.id != cid) return@runCatching
+                    val n = XposedHelpers.getObjectField(v, "mNotification") as android.service.notification.StatusBarNotification
+                    val ctx = XposedHelpers.callMethod(n, "getPackageContext", v.context) as Context
+                    val ai = ctx.applicationInfo
+                    if (ai.packageName != n.packageName || ai.icon == 0) return@runCatching
+                    val d = ctx.packageManager.getDrawable(ai.packageName, ai.icon, ai) ?: return@runCatching
+                    val sz = v.resources.getDimensionPixelSize(sid)
+                    p.result = object : android.graphics.drawable.DrawableWrapper(d) {
+                        override fun getIntrinsicWidth() = sz
+                        override fun getIntrinsicHeight() = sz
+                        override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+                        override fun setTintList(t: android.content.res.ColorStateList?) {}
+                        override fun setTintBlendMode(b: android.graphics.BlendMode?) {}
+                    }
+                }.let { }
+            })
+        }
+        if (on("sui_qs_5g")) safe("sui_qs_5g") {
+            XposedBridge.hookAllMethods(cls("com.samsung.android.feature.SemCscFeature"), "getString", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) {
+                    if (p.args.firstOrNull() == "CscFeature_SystemUI_ConfigDefQuickSettingItem") {
+                        val q = p.result as? String ?: ""; if (!q.contains("TurnOn5g")) p.result = "$q,TurnOn5g"
+                    }
+                }
+            })
+            XposedHelpers.findAndHookMethod("$sui.qs.QSTileHost", cl, "isAvailableCustomTile", String::class.java, object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) { if (p.args[0] == "TurnOn5g") p.result = true }
+            })
+        }
+        if (on("sui_qs_chunk")) safe("sui_qs_chunk") {
+            val c = cls("$sui.qs.bar.TileChunkLayoutBar")
+            XposedBridge.hookAllMethods(c, "setContainerHeight", object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) { runCatching { p.args[0] = XposedHelpers.getIntField(p.thisObject, "mContainerExpandedHeight") } }
+            })
+            XposedBridge.hookAllMethods(c, "inflateViews", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) { (XposedHelpers.getObjectField(p.thisObject, "mScrollIndicatorClickContainer") as? View)?.visibility = View.GONE }
+            })
+        }
+        if (on("sui_qs_eraser")) safe("sui_qs_eraser") {
+            val c = cls("$sui.samsung.quicksetting.ui.banner.TopBannerViewModel\$1\$2")
+            XposedBridge.hookAllMethods(c, "invokeSuspend", object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) = runCatching {
+                    val l = XposedHelpers.getObjectField(p.thisObject, "L\$0") as? List<*> ?: return@runCatching
+                    val f = l.filterNot { it != null && it.javaClass.name == "$sui.samsung.quicksetting.ui.banner.AudioEraser" }
+                    if (f.size != l.size) XposedHelpers.setObjectField(p.thisObject, "L\$0", f)
+                }.let { }
+            })
+        }
+        if (on("sui_aod_wall")) safe("sui_aod_wall") {
+            val hidden = HashMap<View, Float>()
+            val scrim = cls("$sui.scrim.ScrimView"); val reveal = cls("$sui.statusbar.LightRevealScrim")
+            XposedBridge.hookAllMethods(cls("$sui.doze.PluginAODManager"), "setIsDozing", object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) { hidden.forEach { (v, a) -> v.transitionAlpha = a }; hidden.clear() }
+                override fun afterHookedMethod(p: MethodHookParam) = runCatching {
+                    if (p.args[0] == true) {
+                        val host = XposedHelpers.callMethod(XposedHelpers.getObjectField(p.thisObject, "mDozeServiceHostLazy"), "get")
+                        val panel = XposedHelpers.callMethod(host, "getNotificationPanelView") as android.view.ViewGroup
+                        for (i in 0 until panel.childCount) { val ch = panel.getChildAt(i); if (!scrim.isInstance(ch) && !reveal.isInstance(ch)) { hidden[ch] = ch.transitionAlpha; ch.transitionAlpha = 0f } }
+                    }
+                }.let { }
+            })
+        }
+        if (on("sui_aod_charge")) safe("sui_aod_charge") {
+            val done = HashSet<Class<*>>()
+            XposedBridge.hookAllMethods(cls("$sui.doze.PluginAODManager"), "setAODPlugin", object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) = runCatching {
+                    val vc = p.args[0]?.javaClass?.classLoader?.loadClass("com.samsung.android.uniform.widget.charginginfo.ChargingInfoView") ?: return@runCatching
+                    if (done.add(vc)) XposedBridge.hookAllMethods(vc, "onFinishInflate", object : XC_MethodHook() {
+                        override fun afterHookedMethod(q: MethodHookParam) { (q.thisObject as View).visibility = View.GONE }
+                    })
+                }.let { }
+            })
+        }
+        if (on("sui_aod_lunar")) safe("sui_aod_lunar") {
+            cscString(cl, { it == "CscFeature_Calendar_EnableLocalHolidayDisplay" }) { "CHINA" }
+        }
+        if (on("sui_netspeed")) safe("sui_netspeed") {
+            runCatching { XposedHelpers.setStaticBooleanField(cls("$sui.BasicRune"), "STATUS_REAL_TIME_NETWORK_SPEED", true) }
+            runCatching { XposedBridge.hookAllMethods(cls("$sui.util.SettingsHelper"), "isShowNetworkSpeedInStatusBar", XC_MethodReplacement.returnConstant(true)) }
+            runCatching {
+                XposedBridge.hookAllMethods(cls("$sui.statusbar.policy.NetspeedViewController\$SettingObserver"), "updateSettingValues", object : XC_MethodHook() {
+                    override fun afterHookedMethod(p: MethodHookParam) { runCatching { XposedHelpers.setBooleanField(p.thisObject, "mIsOnSecSettings", true) } }
+                })
+            }
+        }
+        if (on("sui_ongoing_media")) safe("sui_ongoing_media") {
+            val pk = fstr("ongoing_pkgs", "").split(',', ' ', '\n').filter { it.isNotBlank() }.toSet()
+            if (pk.isNotEmpty()) XposedBridge.hookAllMethods(cls("$sui.statusbar.phone.ongoingactivity.OngoingActivityController\$mediaPanelVisibilityListener\$1"), "onMediaVisibilityChanged", object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) = runCatching {
+                    if (p.args[0] != true) return@runCatching
+                    val ctl = XposedHelpers.getObjectField(p.thisObject, "this\$0")
+                    val host = XposedHelpers.getObjectField(ctl, "mediaHost")
+                    val data = runCatching {
+                        val repo = XposedHelpers.getObjectField(host, "mSecMediaDataRepository")
+                        (XposedHelpers.callMethod(repo, "getMediaData") as Map<*, *>).values.firstOrNull { it != null && XposedHelpers.getObjectField(it, "packageName") in pk }
+                    }.getOrElse { XposedHelpers.getObjectField(XposedHelpers.getObjectField(host, "mCurrentMediaData"), "data") }
+                    val name = data?.let { XposedHelpers.getObjectField(it, "packageName") as? String }
+                    if (name in pk) {
+                        (XposedHelpers.getObjectField(ctl, "mContext") as Context).getSystemService(android.app.NotificationManager::class.java).cancel(12030705)
+                        p.args[0] = false
+                    }
+                }.let { }
+            })
+        }
+    }
+
+    // ───────── Uygulama hook'ları (OneUIX hedef sınıf adlarından, kendi kodumuz) ─────────
+    private fun messaging(cl: ClassLoader) {
+        val feature = "com.samsung.android.messaging.common.configuration.Feature"
+        val rcs = "com.samsung.android.messaging.common.configuration.rcs.RcsFeatures"
+        fun yes(cls: String, names: Set<String>) = runCatching {
+            XposedHelpers.findClass(cls, cl).declaredMethods.filter {
+                it.name in names && it.returnType == Boolean::class.javaPrimitiveType &&
+                    (it.parameterCount == 0 || (it.parameterCount == 1 && it.parameterTypes[0] == Int::class.javaPrimitiveType))
+            }.forEach { XposedBridge.hookMethod(it, XC_MethodReplacement.returnConstant(true)) }
+        }
+        if (on("app_msg_rcs")) safe("app_msg_rcs") {
+            yes(feature, setOf("isRcsSupported", "getRcsCscEnabled"))
+            yes(rcs, setOf("getRcsEnabled", "isDualRcsSupported"))
+            runCatching {
+                val d = XposedHelpers.findClass("$rcs\$RcsEnableData", cl)
+                XposedBridge.hookAllMethods(d, "isValid", object : XC_MethodHook() {
+                    override fun afterHookedMethod(p: MethodHookParam) {
+                        if (p.result != true && !(XposedHelpers.getObjectField(p.thisObject, "mRcsProfile") as? String).isNullOrBlank()) p.result = true
+                    }
+                })
+            }
+        }
+        if (on("app_msg_spam")) safe("app_msg_spam") {
+            val c = XposedHelpers.findClass(feature, cl)
+            listOf("isSupportBlockNumber", "isSupportBlockPhrase", "isBlockNumberSettingEnable", "isSupportPhishingReport", "enableAlwaysSendSpamReport",
+                "getEnableBotSpamReport", "getEnableSpamReport4Kor", "isSupportMaliciousMessageDetection", "isSupportMaliciousMessageDetectionAndSpamBlocker",
+                "isSupportBlockSpamByAi", "isSupportMcsAiSpamMessage", "isSupportMcsSpamOrMaliciousMessage", "isSupportSuggestAiSpamFilter",
+                "isSupportSuggestMaliciousSpamFilter", "isSupportMcs").forEach { n ->
+                c.declaredMethods.filter { it.name == n }.forEach { runCatching { XposedBridge.hookMethod(it, XC_MethodReplacement.returnConstant(true)) } }
+            }
+        }
+    }
+
+    private fun myFiles() {
+        val c = Class.forName("android.app.SharedPreferencesImpl")
+        val ver = runCatching {
+            val a = android.app.AndroidAppHelper.currentApplication()
+            a.packageManager.getPackageInfo(a.packageName, 0).longVersionCode.toInt()
+        }.getOrDefault(0)
+        XposedHelpers.findAndHookMethod(c, "getInt", String::class.java, Int::class.javaPrimitiveType, object : XC_MethodHook() {
+            override fun beforeHookedMethod(p: MethodHookParam) { if (p.args[0] == "myfiles_latest_version" && ver != 0) p.result = ver }
+        })
+        XposedHelpers.findAndHookMethod(c, "getBoolean", String::class.java, Boolean::class.javaPrimitiveType, object : XC_MethodHook() {
+            override fun beforeHookedMethod(p: MethodHookParam) { if (p.args[0] == "avail_app_update") p.result = false }
+        })
+    }
+
+    /** NFC: kart UID listesine göre okumayı yok say (1 = listedekileri engelle, 2 = sadece listedekilere izin ver). */
+    private fun nfc(cl: ClassLoader) {
+        val h = XposedHelpers.findClass("com.android.nfc.NfcService\$NfcServiceHandler", cl)
+        val ep = XposedHelpers.findClass("com.android.nfc.DeviceHost\$TagEndpoint", cl)
+        val rm = XposedHelpers.findClass("com.android.nfc.NfcService\$ReaderModeParams", cl)
+        XposedHelpers.findAndHookMethod(h, "dispatchTagEndpoint", ep, rm, object : XC_MethodHook() {
+            override fun beforeHookedMethod(p: MethodHookParam) {
+                if (p.args[1] != null) return
+                val uid = (XposedHelpers.callMethod(p.args[0], "getUid") as? ByteArray)?.joinToString("") { "%02X".format(it) } ?: return
+                prefs.reload()
+                val list = (prefs.getString("nfc_cards", "") ?: "").uppercase().split(',', ' ', '\n').filter { it.isNotBlank() }
+                val mode = int("nfc_mode", 1)
+                val listed = uid in list
+                if ((mode == 1 && listed) || (mode == 2 && !listed)) p.result = null
+            }
+        })
+    }
+
+    private fun weather(cl: ClassLoader) {
+        val c = XposedHelpers.findClass("com.samsung.android.weather.domain.WeatherRegion", cl)
+        val h = object : XC_MethodHook() { override fun beforeHookedMethod(p: MethodHookParam) { p.args[0] = "CN" } }
+        listOf("getActiveCp", "isChina", "isGlobal", "isJapan", "isKorea").forEach { n -> XposedBridge.hookAllMethods(c, n, h) }
+        runCatching {
+            XposedBridge.hookAllMethods(XposedHelpers.findClass("com.samsung.android.weather.domain.entity.forecast.ForecastProvider", cl), "dispatchByCountryCode", h)
+        }
+    }
+
+    /** SemCscFeature.getString(key[, def]) sonucunu koşula göre değiştirir. */
+    private fun cscString(cl: ClassLoader, match: (String) -> Boolean, value: () -> String) {
+        val c = XposedHelpers.findClass("com.samsung.android.feature.SemCscFeature", cl)
+        val h = object : XC_MethodHook() {
+            override fun afterHookedMethod(p: MethodHookParam) { val k = p.args[0] as? String ?: return; if (match(k)) p.result = value() }
+        }
+        XposedBridge.hookAllMethods(c, "getString", h)
+    }
+
+    private fun sketchbook(cl: ClassLoader) {
+        safe("app_sketch_wm.combine") {
+            XposedBridge.hookAllMethods(XposedHelpers.findClass("com.samsung.android.app.sketchbook.common.utils.watermark.WatermarkUtils", cl), "combineWatermark",
+                object : XC_MethodHook() { override fun beforeHookedMethod(p: MethodHookParam) { p.result = p.args[1] } })
+        }
+        safe("app_sketch_wm.overlay") {
+            XposedBridge.hookAllMethods(XposedHelpers.findClass("com.samsung.android.app.sketchbook.common.utils.watermark.WatermarkOverlayUtils", cl), "setupWatermarkOverlay", XC_MethodReplacement.DO_NOTHING)
+        }
+    }
+
+    private fun spenTranslate(cl: ClassLoader) {
+        safe("app_spen_google.validation") {
+            val v = XposedHelpers.findClass("com.samsung.sdk.clickstreamanalytics.internal.policy.Validation", cl)
+            XposedBridge.hookAllMethods(v, "isChinaModel", XC_MethodReplacement.returnConstant(false))
+            XposedBridge.hookAllMethods(v, "getCountryCode", XC_MethodReplacement.returnConstant("CN"))
+        }
+        safe("app_spen_google.csc") {
+            cscString(cl, { it.contains("translate", true) || it.contains("SPen_ConfigDefTranslatorSolution", true) || it == "DefaultCscFeature_Spen_Translation" || it == "CscFeature_Spen_Translation" }) { "GOOGLE" }
+        }
+    }
+
+    private fun gallery(cl: ClassLoader) {
+        safe("app_gallery_all.features") {
+            val f = XposedHelpers.findClass("com.samsung.android.gallery.support.utils.Features", cl)
+            listOf("SUPPORT_AUTO_CREATE_STORY", "SUPPORT_CMH_PROVIDER_PERMISSION", "SUPPORT_TRASH", "SUPPORT_HEIF_CONVERSION", "SUPPORT_HDR10PLUS_CONVERSION", "SUPPORT_AUDIO_ERASER").forEach { n ->
+                runCatching {
+                    val inst = XposedHelpers.getStaticObjectField(f, n)
+                    inst.javaClass.declaredMethods.filter { it.name == "getEnabling" }.forEach { XposedBridge.hookMethod(it, XC_MethodReplacement.returnConstant(true)) }
+                }
+            }
+        }
+        safe("app_gallery_all.trash") {
+            val sp = XposedHelpers.findClass("com.samsung.android.gallery.module.settings.SettingPreference", cl)
+            val t = XposedHelpers.getStaticObjectField(sp, "Trash")
+            t.javaClass.declaredMethods.filter { it.name == "support" && it.parameterTypes.contentEquals(arrayOf(Context::class.java)) }
+                .forEach { XposedBridge.hookMethod(it, XC_MethodReplacement.returnConstant(true)) }
+        }
+        if (on("app_gallery_nostudio")) safe("app_gallery_nostudio") {
+            XposedBridge.hookAllMethods(XposedHelpers.findClass("com.samsung.android.gallery.app.ui.list.viewer.BottomMenuItem\$Studio", cl), "support", XC_MethodReplacement.returnConstant(false))
+        }
+    }
+
+    private fun browser(cl: ClassLoader) {
+        val pkg = "com.sec.android.app.sbrowser"
+        if (on("app_br_speed")) safe("app_br_speed") {
+            XposedHelpers.findAndHookMethod("$pkg.common.device.setting_preference.SettingPreference", cl, "getPlaybackRateViewVisibility", XC_MethodReplacement.returnConstant(true))
+            XposedHelpers.findAndHookMethod("$pkg.media.common.MediaFeatureGlobalConfigUtils\$Companion", cl, "isPlaybackSpeedEnabled", Context::class.java, XC_MethodReplacement.returnConstant(true))
+            val v = XposedHelpers.findClass("$pkg.media.player.fullscreen.view.MPFullScreenPlaybackRateView", cl)
+            val rates = doubleArrayOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0, 4.0)
+            XposedHelpers.findAndHookMethod(v, "init", android.widget.LinearLayout::class.java, object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) {
+                    runCatching {
+                        XposedHelpers.setStaticObjectField(v, "sPlaybackRates", rates)
+                        val g = XposedHelpers.getObjectField(p.thisObject, "mPlaybackSpeedRadioGroup") as android.widget.RadioGroup
+                        val t = g.getChildAt(0) as android.widget.RadioButton
+                        listOf("3.0", "4.0").forEach { txt ->
+                            g.addView(android.widget.RadioButton(t.context).apply {
+                                id = View.generateViewId(); text = txt; textSize = 12f; setTextColor(t.currentTextColor)
+                                buttonDrawable = t.buttonDrawable; textAlignment = View.TEXT_ALIGNMENT_CENTER; typeface = t.typeface; setPadding(0, 0, 0, 0)
+                                layoutParams = android.widget.RadioGroup.LayoutParams(t.layoutParams).apply { weight = 1f; setMargins(0, 0, 0, 0) }
+                            })
+                        }
+                        val rv = XposedHelpers.getObjectField(p.thisObject, "mPlaybackRateView") as View
+                        rv.layoutParams = rv.layoutParams.apply { width = (380 * rv.resources.displayMetrics.density).toInt() }
+                    }
+                }
+            })
+        }
+        if (on("app_br_country")) safe("app_br_country") {
+            val code = (prefs.getString("br_country", "US") ?: "US").uppercase().ifBlank { "US" }
+            runCatching { XposedHelpers.findAndHookMethod("$pkg.common.application.AppInfo", cl, "isCnApk", XC_MethodReplacement.returnConstant(code == "CN")) }
+            XposedHelpers.findAndHookMethod("$pkg.common.device.CountryUtil", cl, "getCountryIsoCode", XC_MethodReplacement.returnConstant(code))
+            XposedHelpers.findAndHookMethod("$pkg.common.device.SystemProperties", cl, "getCountryCodeintoLocaleForGED", XC_MethodReplacement.returnConstant(code))
+            XposedHelpers.findAndHookMethod("$pkg.common.device.SystemProperties", cl, "getCscCountryIsoCode", XC_MethodReplacement.returnConstant(code))
+        }
+        if (on("app_br_customtab")) safe("app_br_customtab") {
+            XposedHelpers.findAndHookMethod("$pkg.customtabs.CustomTabActivity", cl, "onCreate", android.os.Bundle::class.java, object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) {
+                    val a = p.thisObject as android.app.Activity
+                    val orig = a.intent ?: return
+                    val sch = orig.data?.scheme?.lowercase()
+                    if (sch != "http" && sch != "https") return
+                    val clean = android.content.Intent(orig).apply {
+                        component = null; `package` = pkg; addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        extras?.keySet()?.filter { it.startsWith("androidx.browser.customtabs.extra.") || it.startsWith("android.support.customtabs.extra.") || it.startsWith("org.chromium.chrome.browser.customtabs.") }?.forEach { removeExtra(it) }
+                        putExtra("com.android.browser.application_id", pkg); putExtra("create_new_tab", true)
+                    }
+                    a.startActivity(clean); a.finish(); orig.data = null
+                }
+            })
+        }
+    }
+
+    private fun watchManager(cl: ClassLoader) {
+        val mode = int("watch_mode", 0)
+        val a = "com.samsung.android.app"
+        if (on("app_watch_region")) {
+            safe("watch.region") { XposedBridge.hookAllMethods(XposedHelpers.findClass("$a.twatchmanager.connectionmanager.util.BluetoothUuidUtil", cl), "checkDeviceRegion", XC_MethodReplacement.returnConstant(false)) }
+            safe("watch.csc") { XposedBridge.hookAllMethods(XposedHelpers.findClass("$a.global.utils.PlatformUtils", cl), "isSamsungChinaModel", XC_MethodReplacement.returnConstant(false)) }
+            safe("watch.getcsc") { XposedBridge.hookAllMethods(XposedHelpers.findClass("$a.twatchmanager.util.PlatformNetworkUtils", cl), "getCSC", XC_MethodReplacement.returnConstant("TGY")) }
+            safe("watch.problem") {
+                XposedBridge.hookAllMethods(XposedHelpers.findClass("$a.watchmanager.setupwizard.pairing.PairingProblemChecker", cl), "problemCheckAfterPairing", object : XC_MethodHook() {
+                    override fun afterHookedMethod(p: MethodHookParam) {
+                        if (p.result?.toString() == "WEAR_OS_NOT_SUPPORTED_PHONE") p.result = XposedHelpers.getStaticObjectField(p.result.javaClass, "NO_PROBLEM")
+                    }
+                })
+            }
+        }
+        if (mode != 0) safe("watch.edition") {
+            XposedBridge.hookAllMethods(XposedHelpers.findClass("$a.global.utils.GoogleRequirementUtils", cl), "isChinaEdition", XC_MethodReplacement.returnConstant(mode == 1))
+        }
+        if (mode == 1 && on("app_watch_gms")) safe("watch.gms") {
+            XposedBridge.hookAllMethods(XposedHelpers.findClass("$a.watchmanager.setupwizard.downloadinstall.HMConnectFragment", cl), "makePackageListToDownload", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) {
+                    @Suppress("UNCHECKED_CAST") val s = (p.result as? Set<String>)?.toMutableSet() ?: return
+                    s.add("com.google.android.wearable.app.cn"); p.result = s
+                }
+            })
         }
     }
 

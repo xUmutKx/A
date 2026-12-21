@@ -128,7 +128,11 @@ A aynı zamanda bir LSPosed modülü (Xposed API 82). LSPosed Manager → Modül
 | Sistem (ek) | Uygulama yönlendirme engelleme (One UI 7+) |
 | Uygulamalar | Dual Messenger'da tüm uygulamalar · Tema denemeleri bitmesin · Samsung Notes tüm AI özellikleri |
 
-OneUIX'in kalan hook'ları (Telefon, Galeri, Store, Launcher, Bixby…) için DexKit gerekiyor, sırada.
+| SystemUI (durum çubuğu/QS/AOD) | üste hizala · yan boşluk · pil simgesi boyutu · % işaretini gizle · pil yazısı · saniyeli saat · saat boyutu/biçimi · Güvenli Klasör simgesini gizle · Bluetooth simgesi · bildirim simgesi sayısı · renkli bildirim simgeleri · ağ hızı · 5G kutucuğu · kutucuk bölümü hep açık · ses silici banner · AOD sadece duvar kâğıdı / şarj bilgisi / ay takvimi · medya etkinliğini gizle |
+| Uygulamalar (ek) | Mesajlar RCS + spam/engelleme · Dosyalarım güncelleme düzeltmesi · NFC kart filtresi · Hava durumu Çin sağlayıcı · Takvim tatilleri · diğer cihazlarda arama/SMS · SketchBook filigranı · S Pen çeviri Google · Galeri tüm ayarlar / Studio gizle · Samsung Internet hızlar, ülke kodu, özel sekme · Galaxy Wearable bölge/Wear OS |
+
+> Hepsi OneUIX'in hedef sınıf adlarından yazıldı ve **cihazda test edilmedi**; One UI sürümüne göre bazıları çalışmayabilir (LSPosed günlüğünde `A[...]` satırları hangisinin başarısız olduğunu gösterir).
+> Henüz yok: DexKit gerektiren Kamera, Arama, Galaxy Store, Video, Launcher, Bixby, Sağlık hook'ları · güç menüsü özelleştirme · QS çubuk gizleme / hızlı QS sayısı / ses-parlaklık çubuğu · Galeri'de paylaşılan albümleri gizleme · eSIM adaptör düzeltmesi.
 
 ### Thermal Guardian · Memory Guardian
 | Özellik | A |

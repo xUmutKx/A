@@ -115,6 +115,43 @@ Samsung kodu içermez. Good Lock modüllerinin hangi sistem API'sini ve ayarı k
 | Pil koruma, hızlı şarj, güç tasarrufu | ✅ ekstra |
 | Root konsol | ✅ ekstra |
 
+
+### LSPosed modülü (OneUIX tarzı)
+A aynı zamanda bir LSPosed modülü (Xposed API 82). LSPosed Manager → Modüller → **A** → kapsam: *Sistem çerçevesi, Sistem UI, Ayarlar*. Hook'lar A içindeki **LSPosed** ekranından açılıp kapanır. Hedef sınıflar [OneUIX](https://github.com/SoClear/OneUIX)'ten incelendi, kod A'ya özgü.
+
+| Grup | Hook |
+|---|---|
+| Sistem | 72 saatte bir PIN sormayı kapat · “Açık tut” sınırı · şarjdan çıkınca ekranı açma · FCM ağ sınırı · FLAG_SECURE / ekran görüntüsü kısıtı · tüm bildirim kategorileri kapatılabilir · tüm döndürme açıları |
+| SystemUI | kilit ekranı acil arama butonunu gizle · ekran görüntüsü sesi · bildirim gruplamayı kapat · bildirimleri hep genişlet · düşük pilde fener |
+| Ayarlar | En yüksek yenileme hızını zorla · her font · daha fazla pil bilgisi · dış mekan modu · telefon durumu “Resmi” |
+
+OneUIX'in kalan hook'ları (Telefon, Galeri, Store, Launcher, Bixby…) için DexKit gerekiyor, sırada.
+
+### Thermal Guardian · Memory Guardian
+| Özellik | A |
+|---|---|
+| Isıl eşik (±°C) | ✅ `SemDeviceHealthManager.setThermalThrottlingDelta` |
+| Isınınca CPU / parlaklık / 60 Hz / 5G kısıtı | ✅ `SdhmsSDK.setThermalControlFlag` (bit 1/2/4/8) |
+| Canlı sıcaklık | ✅ |
+| Bellek modu (Varsayılan / Hızlı geçiş / Ön plan hızlandır) | ✅ Chimera sağlayıcısı (`MODE`) |
+| Şimdi temizle, bellek durumu | ✅ |
+
+### MultiStar · NavStar
+| Özellik | A |
+|---|---|
+| Tüm uygulamalarda çoklu pencere, açılır pencere, UDC doldurma | ✅ |
+| MultiStar'ın 12 açık/kapalı ayarı (multi focus, letterbox, tam ekranı zorla, otomatik gizleme…) | 🟡 MultiStar'ın kendi JSON deposuna yazılır, eklenti yüklüyken etkili |
+| Gezinme / durum çubuğunu gizle (`policy_control`), geri hareketi hassasiyeti | ✅ |
+| EdgeLighting+, Pentastic, KeysCafe, ClockFace | 🔒 SystemUI / klavye eklentisi olarak çalışıyorlar |
+
+### Yedek · geri dönüş
+- A ilk açıldığında, hiçbir şey değiştirmeden önce tüm `system / secure / global` ayarlarını `/sdcard/A/snapshots/0-ilk-durum` içine kaydeder.
+- **Yedek · geri dön** ekranından istediğin an yeni yedek alırsın. Bir yedeğe dokununca o andaki değerler geri yazılır.
+- Good Lock uygulamalarının kendi verileri `/sdcard/A/samsung` altına yedeklenir ve geri yüklenebilir.
+
+### Android 17 (API 37) gerektiren Samsung APK'ları
+Navillera (NavStar), Pentastic, MultiStar, KeysCafe ve ClockFace'in son sürümleri yalnızca Android 17'ye kuruluyor. A bu APK'ları değiştirip yeniden imzalamıyor, çünkü Samsung imzası olmadan eklenti olarak yüklenmiyorlar. Bunun yerine özellikleri A'nın içinde, Android 8+ üzerinde sunuyor.
+
 ## 🔒 özellikleri neden yok?
 
 Bu özellikler Good Lock uygulamasının kendi içinde çalışmıyor. Samsung'un SystemUI'ına, One UI Home'una ve Kamera'sına **eklenti olarak** yükleniyorlar ve Samsung imzasıyla korunuyorlar. Root ile ayar yazmak bunlara yetmiyor. Yollar şunlar:
@@ -124,4 +161,4 @@ Bu özellikler Good Lock uygulamasının kendi içinde çalışmıyor. Samsung'u
 
 ## Build
 
-`main`'e her push → GitHub Actions → `assembleRelease` (R8 + kaynak küçültme) → Releases.
+`main`'e her push → GitHub Actions → `assembleRelease` (R8 + kaynak küçültme) → **Releases** ve çalıştırma sayfasında **Artifacts**.

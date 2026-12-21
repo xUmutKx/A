@@ -55,6 +55,10 @@ val MODULES = listOf(
     Mod("theme", "Theme", "Monet · overlay · yazı", Icons.Rounded.Palette),
     Mod("apps", "Home Up", "Dondur · hareketler · görev", Icons.Rounded.Apps),
     Mod("battery", "Battery", "Koruma · hızlı şarj", Icons.Rounded.BatteryChargingFull),
+    Mod("guard", "Guardians", "Thermal + Memory Guardian", Icons.Rounded.Thermostat),
+    Mod("multi", "MultiStar · NavStar", "Çoklu pencere · gezinme çubuğu", Icons.Rounded.VerticalSplit),
+    Mod("lsposed", "LSPosed", "One UI hook'ları (OneUIX tarzı)", Icons.Rounded.Extension),
+    Mod("backup", "Yedek · geri dön", "Sistem ayarları anlık görüntüsü", Icons.Rounded.Restore),
     Mod("shell", "Shell", "Root konsol", Icons.Rounded.Terminal),
 )
 
@@ -215,6 +219,10 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
                         "apps" -> AppsScreen()
                         "battery" -> Page { BatteryScreen() }
                         "shell" -> ShellScreen()
+                        "guard" -> Page { ThermalSection(); MemorySection() }
+                        "multi" -> Page { MultiNavSection() }
+                        "lsposed" -> Page { LsposedScreen() }
+                        "backup" -> Page { BackupScreen() }
                         "import" -> ImportScreen()
                     }
                 }

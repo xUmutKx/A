@@ -1,0 +1,9 @@
+<resources>
+    <string-array name="xposed_scope">
+        <item>android</item>
+        <item>system</item>
+        <item>com.android.systemui</item>
+        <item>com.android.settings</item>
+        <item>dev.xumutkx.a</item>
+    </string-array>
+</resources>

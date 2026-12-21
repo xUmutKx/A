@@ -1,0 +1,166 @@
+package dev.xumutkx.a
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** LSPosed modülü aktifken Hook sınıfı bunu true döndürecek şekilde değiştirir. */
+object HookState {
+    @JvmStatic fun active(): Boolean = System.getProperty("a.hook.never") == "x"
+}
+
+@Suppress("DEPRECATION")
+fun Context.hookPrefs(): SharedPreferences = try {
+    getSharedPreferences("hooks", Context.MODE_WORLD_READABLE)
+} catch (_: SecurityException) {
+    getSharedPreferences("hooks", Context.MODE_PRIVATE)
+}
+
+data class HookItem(val key: String, val title: String, val sub: String?, val icon: ImageVector)
+
+val HOOK_GROUPS = listOf(
+    "Sistem" to listOf(
+        HookItem("no_72h_pin", "72 saatte bir PIN sorma", "Güçlü kimlik doğrulama zamanlayıcısını kapatır", Icons.Rounded.Pin),
+        HookItem("keep_open_max", "“Açık tut” uygulama sınırı", "Sınır aşağıdan ayarlanır", Icons.Rounded.PushPin),
+        HookItem("no_wake_unplug", "Şarjdan çıkınca ekranı açma", null, Icons.Rounded.PowerOff),
+        HookItem("fcm_unlimit", "FCM ağ sınırını kaldır", "Çin/HK yazılımlarında bildirim gecikmesi", Icons.Rounded.Notifications),
+        HookItem("flag_secure", "Ekran görüntüsü kısıtını kaldır", "FLAG_SECURE uygulamalarda da görüntü/kayıt", Icons.Rounded.Screenshot),
+        HookItem("notif_blockable", "Tüm sistem bildirim kategorilerini kapatılabilir yap", null, Icons.Rounded.NotificationsOff),
+        HookItem("rotation_all", "Tüm döndürme açılarına izin ver", "180° dahil", Icons.Rounded.ScreenRotation),
+    ),
+    "SystemUI" to listOf(
+        HookItem("sui_no_emergency", "Kilit ekranında acil arama butonunu gizle", null, Icons.Rounded.LocalHospital),
+        HookItem("sui_no_shot_sound", "Ekran görüntüsü sesini kapat", null, Icons.Rounded.VolumeOff),
+        HookItem("sui_no_grouping", "Bildirim gruplamayı kapat", null, Icons.Rounded.ViewAgenda),
+        HookItem("sui_expand_notif", "Bildirimleri hep genişletilmiş göster", null, Icons.Rounded.UnfoldMore),
+        HookItem("sui_flashlight_low", "Düşük pilde feneri engelleme", null, Icons.Rounded.FlashlightOn),
+    ),
+    "Ayarlar" to listOf(
+        HookItem("set_peak_refresh", "Geliştirici: “En yüksek yenileme hızını zorla”", null, Icons.Rounded.Speed),
+        HookItem("set_any_font", "Her fontu kullanabil", null, Icons.Rounded.FontDownload),
+        HookItem("set_battery_info", "Daha fazla pil bilgisi", "Döngü sayısı, üretim tarihi", Icons.Rounded.BatteryStd),
+        HookItem("set_outdoor", "Dış mekan modunu aç", null, Icons.Rounded.WbSunny),
+        HookItem("set_official", "Telefon durumu: Resmi", "Root/özel yazılım uyarısını gizler", Icons.Rounded.VerifiedUser),
+    ),
+)
+
+@Composable
+fun LsposedScreen() {
+    val ctx = LocalContext.current
+    val su = rememberSu()
+    val prefs = remember { ctx.hookPrefs() }
+    val active = remember { HookState.active() }
+    Label("Durum")
+    NCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(if (active) Color(0xFF00C853) else NRed))
+            Spacer(Modifier.width(10.dp))
+            Text(tr(if (active) "LSPosed modülü aktif" else "LSPosed modülü aktif değil"), style = MaterialTheme.typography.bodyLarge)
+        }
+        Hint(tr("LSPosed Manager → Modüller → A'yı aç. Kapsam: Sistem çerçevesi, Sistem UI, Ayarlar. Değişiklikler ilgili uygulama yeniden başlayınca uygulanır."))
+        PillRow {
+            Pill("SystemUI yenile") { su("pkill -f com.android.systemui") }
+            Pill("Ayarları yeniden başlat") { su("am force-stop com.android.settings") }
+            Pill("Hızlı yeniden başlat") { su("setprop ctl.restart zygote") }
+        }
+    }
+    HOOK_GROUPS.forEach { (group, items) ->
+        Label(group)
+        NCard {
+            items.forEach { h ->
+                var v by remember { mutableStateOf(prefs.getBoolean(h.key, false)) }
+                SwitchRow(tr(h.title), h.sub?.let { tr(it) }, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply() }
+                if (h.key == "keep_open_max" && v) {
+                    var n by remember { mutableStateOf(prefs.getString("keep_open_num", "10") ?: "10") }
+                    PillRow { listOf("5", "10", "15", "20", "30").forEach { x -> Pill(x, n == x) { n = x; prefs.edit().putString("keep_open_num", x).apply() } } }
+                }
+            }
+        }
+    }
+}
+
+// ───────────────────────── YEDEK / GERİ DÖNÜŞ ─────────────────────────
+
+private const val SNAP = "/sdcard/A/snapshots"
+
+/** settings system/secure/global + A'nın tercihleri anlık görüntüsü. */
+fun snapshotCmd(name: String): String {
+    val d = "$SNAP/$name"
+    return "mkdir -p $d && for n in system secure global; do settings list \$n > $d/\$n.txt; done; " +
+        "cp -r /data/data/dev.xumutkx.a/shared_prefs $d/a_prefs 2>/dev/null; echo ok"
+}
+
+/** Anlık görüntüye dön: değeri değişmiş anahtarları geri yazar. */
+fun restoreCmd(name: String): String {
+    val d = "$SNAP/$name"
+    return """
+        for n in system secure global; do
+          [ -f $d/${'$'}n.txt ] || continue
+          settings list ${'$'}n > /data/local/tmp/a_cur.txt
+          while IFS= read -r line; do
+            k=${'$'}{line%%=*}; v=${'$'}{line#*=}
+            c=${'$'}(grep -m1 "^${'$'}k=" /data/local/tmp/a_cur.txt | cut -d= -f2-)
+            [ "${'$'}c" = "${'$'}v" ] || settings put ${'$'}n "${'$'}k" "${'$'}v" >/dev/null 2>&1
+          done < $d/${'$'}n.txt
+        done
+        rm -f /data/local/tmp/a_cur.txt; echo ok
+    """.trimIndent()
+}
+
+@Composable
+fun BackupScreen() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var list by remember { mutableStateOf<List<String>>(emptyList()) }
+    var ask by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun refresh() = scope.launch { list = Root.exec("ls -1 $SNAP 2>/dev/null").out.lines().filter { it.isNotBlank() }.sortedDescending() }
+    LaunchedEffect(Unit) {
+        // ilk açılışta temel yedek (hiçbir şey değişmeden önceki hal)
+        if (!Rules.flag(ctx, "baseline_done")) { Root.exec(snapshotCmd("0-ilk-durum")); Rules.setFlag(ctx, "baseline_done", true) }
+        refresh()
+    }
+    Label("Yedek al")
+    NCard {
+        Hint(tr("Tüm sistem ayarlarının (system / secure / global) ve A'nın kendi ayarlarının anlık görüntüsü. Bir şey bozulursa seçtiğin ana tek dokunuşla dönersin."))
+        NButton(if (busy) "…" else tr("Şimdi yedek al"), Modifier.fillMaxWidth()) {
+            busy = true
+            scope.launch { Root.exec(snapshotCmd(SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()))); busy = false; refresh() }
+        }
+        Spacer(Modifier.height(6.dp))
+        NOutlined(tr("Good Lock yedeği → Samsung uygulamalarına geri yükle"), Modifier.fillMaxWidth()) {
+            scope.launch { Root.exec(SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
+                "[ -d /sdcard/A/samsung/$p ] && [ -d /data/data/$p ] && { am force-stop $p; u=\$(stat -c %u /data/data/$p); cp -rf /sdcard/A/samsung/$p/* /data/data/$p/; chown -R \$u:\$u /data/data/$p; restorecon -R /data/data/$p; }"
+            } + "; true") }
+        }
+    }
+    Label("Geri dönüş noktaları")
+    NCard {
+        if (list.isEmpty()) Hint(tr("Henüz yedek yok."))
+        list.forEach { n ->
+            SettingRow(if (n == "0-ilk-durum") tr("İlk durum (A kurulmadan önce)") else n, "$SNAP/$n", Icons.Rounded.Restore, onClick = { ask = n })
+        }
+    }
+    ask?.let { n ->
+        Confirm(tr("Geri dön"), tr("Sistem ayarları bu yedekteki hale döndürülecek. Devam?"), onYes = {
+            scope.launch { busy = true; Root.exec(restoreCmd(n)); busy = false }
+        }, onDismiss = { ask = null })
+    }
+}

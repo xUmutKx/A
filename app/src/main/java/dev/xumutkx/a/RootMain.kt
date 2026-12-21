@@ -15,7 +15,7 @@ import android.os.Looper
  *
  * Komutlar
  *   call <authority> <method> <arg|-> [as=<pkg>] [k:t:v ...]   → ContentProvider.call (t: i l s b f sl)
- *   sem  <class> <ctx|inst|static> <method> [t:v ...]          → Samsung framework sınıfı yansıma ile
+ *   sem  <class> <ctx|inst|new|static> <method> [t:v ...]      → Samsung framework sınıfı yansıma ile (t: i l b f s n ctx)
  *   key  <set|del> <press> <keycode> [service]                 → SemWindowManager tuş özelleştirme
  *
  * Çıktı: her satır "anahtar<TAB>tip<TAB>değer"; hata "ERR<TAB>mesaj".
@@ -85,6 +85,7 @@ object RootMain {
         val target: Any? = when (a[1]) {
             "ctx" -> cls.getConstructor(Context::class.java).newInstance(ctx)
             "inst" -> cls.getMethod("getInstance").invoke(null)
+            "new" -> cls.getConstructor().newInstance()
             else -> null
         }
         val name = a[2]
@@ -122,12 +123,14 @@ object RootMain {
             "b" -> Boolean::class.javaPrimitiveType!! to v.toBoolean()
             "f" -> Float::class.javaPrimitiveType!! to v.toFloat()
             "n" -> String::class.java to null
+            "ctx" -> Context::class.java to ctx
             else -> String::class.java to v
         }
     }
 
     private fun matches(ps: Array<Class<*>>, vals: List<Pair<Class<*>, Any?>>) = ps.indices.all { i ->
-        ps[i] == vals[i].first || (vals[i].first == String::class.java && !ps[i].isPrimitive)
+        ps[i] == vals[i].first || (vals[i].first == String::class.java && !ps[i].isPrimitive) ||
+            (vals[i].first == Context::class.java && ps[i].isAssignableFrom(Context::class.java))
     }
 
     private fun putTyped(b: Bundle, p: String) {
@@ -181,4 +184,6 @@ object Bridge {
     const val SOUND = "com.samsung.android.media.SemSoundAssistantManager"
     const val CAM = "com.sec.android.app.camera.setting.CameraSettingProvider"
     const val CAM_ASSIST = "com.samsung.android.app.cameraassistant"
+    const val HEALTH = "com.samsung.android.sdhms.SemDeviceHealthManager"
+    const val SDHMS = "com.sec.android.sdhmssdk.SdhmsSDK"
 }

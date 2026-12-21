@@ -45,6 +45,7 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="back-tap sensor and global audio effects" />
         </service>
         <service android:name=".KeyService" android:exported="true" />
+        <receiver android:name=".RoutineReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
         </receiver>

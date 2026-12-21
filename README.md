@@ -144,6 +144,17 @@ OneUIX'in kalan hook'ları (Telefon, Galeri, Store, Launcher, Bixby…) için De
 | Gezinme / durum çubuğunu gizle (`policy_control`), geri hareketi hassasiyeti | ✅ |
 | EdgeLighting+, Pentastic, KeysCafe, ClockFace | 🔒 SystemUI / klavye eklentisi olarak çalışıyorlar |
 
+### Routines+
+| Özellik | A |
+|---|---|
+| Rutin: saat / uygulama açılınca / şarja takılınca-çıkınca / açılışta | ✅ Samsung Rutinler gerekmez |
+| Dokunma makrosu (tap, swipe, wait, key, text, open) | ✅ |
+| Hazır aksiyonlar (Hz, güç tasarrufu, koyu mod, sessiz, ekran görüntüsü…) | ✅ |
+| S Pen air action, Now Brief kartları | 🔒 Samsung Rutinler / S Pen servisine bağlı |
+
+### Açıklama ve önizleme
+Her ayarın altında ne işe yaradığı yazar. Başlığın yanındaki ⓘ'ye dokununca, ayarın ekranda neyi değiştirdiğini kapalı/açık olarak canlandıran bir telefon önizlemesi açılır.
+
 ### Yedek · geri dönüş
 - A ilk açıldığında, hiçbir şey değiştirmeden önce tüm `system / secure / global` ayarlarını `/sdcard/A/snapshots/0-ilk-durum` içine kaydeder.
 - **Yedek · geri dön** ekranından istediğin an yeni yedek alırsın. Bir yedeğe dokununca o andaki değerler geri yazılır.

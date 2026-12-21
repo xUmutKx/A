@@ -94,6 +94,7 @@ fun Label(text: String, modifier: Modifier = Modifier) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(NRed))
         Spacer(Modifier.width(8.dp))
         Text(tr(text).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        InfoDot(text)
     }
 }
 
@@ -172,8 +173,12 @@ fun SettingRow(title: String, sub: String? = null, icon: ImageVector? = null, on
     ) {
         if (icon != null) { IconBadge(icon); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(tr(title), style = MaterialTheme.typography.bodyLarge)
-            if (sub != null) Text(tr(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+                InfoDot(title)
+            }
+            val d = sub?.let { tr(it) }?.takeIf { !it.contains('_') || it.contains(' ') } ?: infoFor(title)?.text
+            if (d != null) Text(d, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
         else if (onClick != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -185,8 +190,12 @@ fun SwitchRow(title: String, sub: String? = null, checked: Boolean, icon: ImageV
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!checked) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { IconBadge(icon, tint = if (checked) Color.White else MaterialTheme.colorScheme.onSurface, bg = if (checked) NRed else MaterialTheme.colorScheme.surfaceContainerHighest); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(tr(title), style = MaterialTheme.typography.bodyLarge)
-            if (sub != null) Text(tr(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+                InfoDot(title)
+            }
+            val d = sub?.let { tr(it) }?.takeIf { !it.contains('_') || it.contains(' ') } ?: infoFor(title)?.text
+            if (d != null) Text(d, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onChange, colors = nSwitchColors())
     }

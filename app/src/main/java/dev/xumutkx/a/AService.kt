@@ -34,12 +34,21 @@ class AService : AccessibilityService() {
     private var lastCmd = ""
     private var savedVol = -1
 
+    private val power = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+            RoutineStore.fire(c, "charge", if (i.action == android.content.Intent.ACTION_POWER_CONNECTED) "on" else "off")
+        }
+    }
+
     override fun onServiceConnected() {
         instance = this
         Rules.saveDefaults(this)
+        registerReceiver(power, android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_POWER_CONNECTED); addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
+        })
     }
 
-    override fun onDestroy() { instance = null; super.onDestroy() }
+    override fun onDestroy() { instance = null; runCatching { unregisterReceiver(power) }; super.onDestroy() }
     override fun onInterrupt() {}
 
     private val IGNORE = setOf("com.android.systemui", "android", "com.samsung.android.honeyboard", "com.google.android.inputmethod.latin")
@@ -50,6 +59,7 @@ class AService : AccessibilityService() {
         if (pkg == lastPkg || pkg in IGNORE || pkg == packageName) return
         lastPkg = pkg
         apply(pkg)
+        RoutineStore.fire(this, "app", pkg)
     }
 
     private fun apply(pkg: String) {

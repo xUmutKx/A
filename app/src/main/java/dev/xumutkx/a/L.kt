@@ -12,6 +12,22 @@ object L {
 fun tr(s: String): String = if (L.en) EN[s] ?: s else s
 
 private val EN: Map<String, String> = hashMapOf(
+    "Saat · uygulama · şarj → makro" to "Time · app · charging → macro",
+    "Rutinler" to "Routines",
+    "Kayıtlı" to "Saved",
+    "Routines+ karşılığı. Bir tetikleyici seç, adımları ekle: A aksiyonları, ayar komutları veya dokunma makrosu (tap x y, swipe, wait ms, key, text, open paket)." to "Routines+ replacement. Pick a trigger and add steps: A actions, setting commands or a touch macro (tap x y, swipe, wait ms, key, text, open package).",
+    "Yeni rutin" to "New routine",
+    "Saatte" to "At time",
+    "Uygulama açılınca" to "When app opens",
+    "Şarj" to "Charging",
+    "Açılışta" to "On boot",
+    "Rutin" to "Routine",
+    "Ad" to "Name",
+    "Tetikleyici" to "Trigger",
+    "Paket adı" to "Package name",
+    "Adımlar" to "Steps",
+    "Hazır aksiyon ekle" to "Add preset action",
+    "Adım / komut (tap 540 1200)" to "Step / command (tap 540 1200)",
     "Guardians" to "Guardians",
     "Çoklu pencere · gezinme çubuğu" to "Multi-window · navigation bar",
     "One UI hook'ları (OneUIX tarzı)" to "One UI hooks (OneUIX style)",

@@ -59,6 +59,7 @@ val MODULES = listOf(
     Mod("multi", "MultiStar · NavStar", "Çoklu pencere · gezinme çubuğu", Icons.Rounded.VerticalSplit),
     Mod("lsposed", "LSPosed", "One UI hook'ları (OneUIX tarzı)", Icons.Rounded.Extension),
     Mod("backup", "Yedek · geri dön", "Sistem ayarları anlık görüntüsü", Icons.Rounded.Restore),
+    Mod("routines", "Routines+", "Saat · uygulama · şarj → makro", Icons.Rounded.AutoMode),
     Mod("shell", "Shell", "Root konsol", Icons.Rounded.Terminal),
 )
 
@@ -223,6 +224,7 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
                         "multi" -> Page { MultiNavSection() }
                         "lsposed" -> Page { LsposedScreen() }
                         "backup" -> Page { BackupScreen() }
+                        "routines" -> Page { RoutinesScreen() }
                         "import" -> ImportScreen()
                     }
                 }

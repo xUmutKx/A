@@ -21,6 +21,16 @@ object Root {
         Res(-1, "", e.message ?: "su yok")
     }
 
+    /** Büyük çıktıyı belleğe toplamadan satır satır verir. stderr atılır (dolup süreci kilitlemesin). */
+    suspend fun lines(cmd: String, onLine: (String) -> Unit): String = withContext(Dispatchers.IO) {
+        try {
+            val p = ProcessBuilder("su", "-c", "{ $cmd\n} 2>/dev/null").start()
+            p.inputStream.bufferedReader().useLines { s -> s.forEach(onLine) }
+            val code = p.waitFor()
+            if (code == 0) "" else "su: $code"
+        } catch (e: Exception) { "su: ${e.message}" }
+    }
+
     suspend fun exec(cmd: String): Res = withContext(Dispatchers.IO) { execBlocking(cmd) }
 
     suspend fun check(): Boolean {
@@ -36,7 +46,7 @@ object Root {
      */
     fun global(cmd: String): String {
         val q = "'" + cmd.replace("'", "'\\''") + "'"
-        return "if nsenter -t 1 -m true 2>/dev/null; then nsenter -t 1 -m sh -c $q; else sh -c $q; fi"
+        return "if nsenter -t 1 -m -- sh -c true >/dev/null 2>&1; then nsenter -t 1 -m -- sh -c $q; else sh -c $q; fi"
     }
 
     /** resetprop (Magisk/KernelSU) varsa onu, yoksa setprop kullan. */

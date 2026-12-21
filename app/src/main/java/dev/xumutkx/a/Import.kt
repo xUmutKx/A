@@ -103,61 +103,60 @@ object ImportCache { @Volatile var data: List<AppPrefs>? = null }
 /** Root dosyaları stdout'a base64 olarak akıtır; SELinux yüzünden uygulama kopyaları okuyamıyordu. */
 suspend fun scanSamsung(ctx: android.content.Context, apps: List<Pair<String, String>> = SAMSUNG_PKGS): List<AppPrefs> {
     val pkgs = apps.joinToString(" ") { it.first }
+    // yalnızca ayar tutan yerler: shared_prefs, databases, files/datastore ve json dosyaları
     val script = (
         "for p in $pkgs; do pm path §p >/dev/null 2>&1 || continue; echo \"@@I §p\"; " +
         "for b in /data/user/0/§p /data/user_de/0/§p; do [ -d §b ] || continue; " +
         "for s in shared_prefs databases files no_backup; do [ -d §b/§s ] || continue; " +
-        "find §b/§s -type f -size -3000k 2>/dev/null | while read f; do echo \"@@F §p §f\"; base64 -w0 \"§f\" 2>/dev/null; echo; done; " +
+        "find §b/§s -type f -size -1500k \\( -path '*/shared_prefs/*' -o -path '*/databases/*' -o -name '*.preferences_pb' -o -name '*.json' \\) 2>/dev/null | head -80 | " +
+        "while read f; do echo \"@@F §p §f\"; base64 -w0 \"§f\" 2>/dev/null; echo; done; " +
         "done; done; done; true"
     ).replace('§', '$')
-    val res = Root.exec(Root.global(script))
-    scanLog = if (res.err.isNotBlank()) res.err.take(300) else ""
-    if (res.out.isBlank() && !res.ok) scanLog = "root: " + res.err.ifBlank { "su yanıt vermedi" }
-    return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val inst = mutableSetOf<String>()
-        val prefs = HashMap<String, MutableList<Pref>>()
-        val seen = HashSet<String>()
-        val fileCount = HashMap<String, Int>()
-        val tmp = java.io.File(ctx.cacheDir, "sg").also { it.deleteRecursively(); it.mkdirs() }
-        var cur: Triple<String, String, String>? = null
-        for (line in res.out.lineSequence()) {
-            when {
-                line.startsWith("@@I ") -> inst += line.substring(4).trim()
-                line.startsWith("@@F ") -> {
-                    val parts = line.substring(4).split(' ', limit = 2)
-                    val pkg = parts[0]; val path = parts.getOrElse(1) { "" }
-                    val rel = path.substringAfter("/$pkg/")
-                    val kind = if ("/user_de/" in path) "de" else "ce"
-                    cur = Triple(pkg, kind, rel)
-                }
-                cur != null -> {
-                    val (pkg, kind, rel) = cur; cur = null
-                    if (!seen.add("$pkg|$kind|$rel")) continue
-                    fileCount[pkg] = (fileCount[pkg] ?: 0) + 1
-                    runCatching {
-                        val bytes = android.util.Base64.decode(line.trim(), android.util.Base64.DEFAULT)
-                        val name = rel.substringAfterLast('/')
-                        val list = prefs.getOrPut(pkg) { mutableListOf() }
-                        val isDb = rel.startsWith("databases/") && bytes.size > 16 && String(bytes, 0, 15, Charsets.ISO_8859_1) == "SQLite format 3"
-                        when {
-                            rel.startsWith("shared_prefs/") && name.endsWith(".xml") -> list += parsePrefs(name, String(bytes))
-                            name.endsWith(".preferences_pb") -> list += parseDataStore(name, bytes)
-                            isDb -> {
-                                val d = java.io.File(tmp, "$pkg/$kind").also { it.mkdirs() }
-                                val stem = name
-                                java.io.File(d, stem).writeBytes(bytes)
-                                // WAL varsa yanına yaz (bu dosyalar sonra gelebilir; aşağıda tekrar denenir)
-                            }
-                            name.endsWith("-wal") || name.endsWith("-shm") -> {
-                                val d = java.io.File(tmp, "$pkg/$kind").also { it.mkdirs() }
-                                java.io.File(d, name).writeBytes(bytes)
-                            }
-                            name.endsWith(".json") -> list += Pref(name, name, "json", String(bytes).take(400))
+    val inst = mutableSetOf<String>()
+    val prefs = HashMap<String, MutableList<Pref>>()
+    val seen = HashSet<String>()
+    val fileCount = HashMap<String, Int>()
+    val tmp = java.io.File(ctx.cacheDir, "sg").also { it.deleteRecursively(); it.mkdirs() }
+    var cur: Triple<String, String, String>? = null
+    fun handle(line: String) {
+        val c = cur
+        when {
+            line.startsWith("@@I ") -> inst += line.substring(4).trim()
+            line.startsWith("@@F ") -> {
+                val parts = line.substring(4).split(' ', limit = 2)
+                val pkg = parts[0]; val path = parts.getOrElse(1) { "" }
+                cur = Triple(pkg, if ("/user_de/" in path) "de" else "ce", path.substringAfter("/$pkg/"))
+            }
+            c != null -> {
+                val (pkg, kind, rel) = c; cur = null
+                if (!seen.add("$pkg|$kind|$rel")) return
+                fileCount[pkg] = (fileCount[pkg] ?: 0) + 1
+                runCatching {
+                    val bytes = android.util.Base64.decode(line.trim(), android.util.Base64.DEFAULT)
+                    val name = rel.substringAfterLast('/')
+                    val list = prefs.getOrPut(pkg) { mutableListOf() }
+                    val isDb = rel.startsWith("databases/") && bytes.size > 16 && String(bytes, 0, 15, Charsets.ISO_8859_1) == "SQLite format 3"
+                    when {
+                        rel.startsWith("shared_prefs/") && name.endsWith(".xml") -> list += parsePrefs(name, String(bytes))
+                        name.endsWith(".preferences_pb") -> list += parseDataStore(name, bytes)
+                        isDb || name.endsWith("-wal") || name.endsWith("-shm") -> {
+                            val d = java.io.File(tmp, "$pkg/$kind").also { it.mkdirs() }
+                            java.io.File(d, name).writeBytes(bytes)
                         }
+                        name.endsWith(".json") -> list += Pref(name, name, "json", String(bytes).take(400))
                     }
                 }
             }
         }
+    }
+    var err = Root.lines(Root.global(script), ::handle)
+    // genel alandan hiçbir şey gelmediyse normal su ile bir daha dene
+    if (fileCount.isEmpty()) { cur = null; err = Root.lines(script, ::handle) }
+    scanLog = if (fileCount.isNotEmpty()) "" else {
+        val diag = Root.exec(Root.global("id; ls /data/user/0 | wc -l; ls /data/user/0/${apps.first().first} 2>&1 | head -5"))
+        "kurulu: ${inst.size} · dosya: 0 · $err\n" + (diag.out + " " + diag.err).take(300)
+    }
+    return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         // DB'leri tüm WAL dosyaları yazıldıktan sonra aç
         tmp.walkTopDown().filter { it.isFile && !it.name.endsWith("-wal") && !it.name.endsWith("-shm") }.forEach { f ->
             val pkg = f.relativeTo(tmp).path.substringBefore('/')
@@ -380,16 +379,27 @@ fun OneUixDialog(list: List<UixItem>, onDismiss: () -> Unit, onApply: () -> Unit
     )
 }
 
+/** icon_blacklist içinde QuickStar'ın kendi adlarıyla tuttukları. */
+private val QS_NAMES = mapOf(
+    "slimindicator_home_carrier" to "Operatör adı · ana ekran", "slimindicator_lock_carrier" to "Operatör adı · kilit ekranı",
+    "slimindicator_panel_carrier" to "Operatör adı · panel", "ims_volte" to "VoLTE · SIM 1", "ims_volte2" to "VoLTE · SIM 2",
+    "right_clock_position" to "Saat sağda (QuickStar)", "slimindicator_show_seconds" to "Saniyeli saat (QuickStar)",
+    "performance_profile" to "Performans modu",
+)
+
 /** Telefonda şu an gizli olanlar; Samsung dosyalarından değil, doğrudan sistem ayarından okunur. */
 @Composable
 fun HiddenNow() {
+    val scope = rememberCoroutineScope()
     var icons by remember { mutableStateOf<List<String>?>(null) }
     var bars by remember { mutableStateOf("") }
+    var ask by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         fun clean(s: String) = s.takeIf { it != "null" }.orEmpty()
         icons = clean(Root.exec("settings get secure icon_blacklist").out).split(',').filter { it.isNotBlank() }
         bars = clean(Root.exec("settings get global policy_control").out)
     }
+    fun name(s: String) = tr(SB_ICONS.firstOrNull { it.first == s }?.second ?: QS_NAMES[s] ?: s)
     Label("Şu an gizli olanlar")
     NCard {
         val l = icons
@@ -397,10 +407,17 @@ fun HiddenNow() {
         else {
             if (l.isEmpty() && bars.isBlank()) Hint("Gizlenmiş durum çubuğu ikonu yok.")
             PillRow {
-                l.forEach { s -> Pill(SB_ICONS.firstOrNull { it.first == s }?.second ?: s, icon = iconFor(s)) {} }
+                l.forEach { s -> Pill(name(s) + " ✕", icon = iconFor(s)) { ask = s } }
                 if (bars.isNotBlank()) Pill("Gezinme / durum çubuğu", icon = Icons.Rounded.Fullscreen) {}
             }
-            if (l.isNotEmpty()) Hint("Değiştirmek için QuickStar → Simple Indicator.")
+            if (l.isNotEmpty()) Hint("Geri göstermek için dokun.")
         }
+    }
+    ask?.let { s ->
+        Confirm(name(s), "Listeden çıkarılsın mı?", onYes = {
+            val rest = icons.orEmpty() - s
+            icons = rest
+            scope.launch { Root.exec(if (rest.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", rest.joinToString(","))) }
+        }, onDismiss = { ask = null })
     }
 }

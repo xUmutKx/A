@@ -641,6 +641,14 @@ private val EN: Map<String, String> = hashMapOf(
     "Değişiklik için One UI'ı yenile." to "Restart One UI to apply the change.",
     "SONRA" to "LATER",
     "Telefon şimdi yeniden başlatılacak. Devam?" to "The phone will reboot now. Continue?",
+    "Operatör adı · ana ekran" to "Carrier name · home screen",
+    "Operatör adı · kilit ekranı" to "Carrier name · lock screen",
+    "Operatör adı · panel" to "Carrier name · panel",
+    "Saat sağda (QuickStar)" to "Clock on the right (QuickStar)",
+    "Saniyeli saat (QuickStar)" to "Clock with seconds (QuickStar)",
+    "Performans modu" to "Performance mode",
+    "Geri göstermek için dokun." to "Tap to show again.",
+    "Listeden çıkarılsın mı?" to "Remove from the list?",
 )
 
 /** Kaynakta İngilizce yazılmış metinlerin Türkçesi. */

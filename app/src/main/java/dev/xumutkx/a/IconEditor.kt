@@ -72,7 +72,7 @@ private fun drawIcon(bg: Int, letter: Int, dot: Int, size: Float, image: Bitmap?
 private fun pin(ctx: Context, bmp: Bitmap) {
     val sm = ctx.getSystemService(ShortcutManager::class.java)
     if (!sm.isRequestPinShortcutSupported) { Toast.makeText(ctx, tr("Bu ana ekran kısayol eklemeyi desteklemiyor."), Toast.LENGTH_LONG).show(); return }
-    val s = ShortcutInfo.Builder(ctx, "a_custom").setShortLabel("A")
+    val s = ShortcutInfo.Builder(ctx, "a_custom").setShortLabel("A*")
         .setIcon(Icon.createWithAdaptiveBitmap(bmp))
         .setIntent(Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
         .build()

@@ -43,6 +43,7 @@ val HOOK_GROUPS = listOf(
         HookItem("fcm_unlimit", "FCM ağ sınırını kaldır", "Çin/HK yazılımlarında bildirim gecikmesi", Icons.Rounded.Notifications),
         HookItem("flag_secure", "Ekran görüntüsü kısıtını kaldır", "FLAG_SECURE uygulamalarda da görüntü/kayıt", Icons.Rounded.Screenshot),
         HookItem("notif_blockable", "Tüm sistem bildirim kategorilerini kapatılabilir yap", null, Icons.Rounded.NotificationsOff),
+        HookItem("app_jump_block", "Uygulama yönlendirme engelleme", "Uygulamaların seni başka uygulamaya atmasını engelleme seçeneğini açar (One UI 7+)", Icons.Rounded.Block),
         HookItem("rotation_all", "Tüm döndürme açılarına izin ver", "180° dahil", Icons.Rounded.ScreenRotation),
     ),
     "SystemUI" to listOf(
@@ -50,6 +51,15 @@ val HOOK_GROUPS = listOf(
         HookItem("sui_no_shot_sound", "Ekran görüntüsü sesini kapat", null, Icons.Rounded.VolumeOff),
         HookItem("sui_no_grouping", "Bildirim gruplamayı kapat", null, Icons.Rounded.ViewAgenda),
         HookItem("sui_expand_notif", "Bildirimleri hep genişletilmiş göster", null, Icons.Rounded.UnfoldMore),
+        HookItem("sui_hide_devctl", "Hızlı ayarlarda Cihaz kontrolü kutucuğunu gizle", null, Icons.Rounded.Devices),
+        HookItem("sui_hide_smartview", "Hızlı ayarlarda Smart View kutucuğunu gizle", null, Icons.Rounded.Cast),
+        HookItem("sui_hide_datausage", "Hızlı ayarlarda veri kullanımı çubuğunu gizle", null, Icons.Rounded.DataUsage),
+        HookItem("sui_no_hbm_dialog", "Yüksek parlaklık uyarısını kapat", null, Icons.Rounded.BrightnessHigh),
+        HookItem("sui_dt2s", "Durum çubuğuna çift dokun: ekranı kapat", null, Icons.Rounded.TouchApp),
+        HookItem("sui_hide_lock_sb", "Kilit ekranında durum çubuğunu gizle", null, Icons.Rounded.VisibilityOff),
+        HookItem("sui_carrier", "Özel operatör adı", "Aşağıya yaz", Icons.Rounded.Edit),
+        HookItem("sui_aod_no_sb", "AOD'de durum çubuğunu gizle", null, Icons.Rounded.VisibilityOff),
+        HookItem("sui_aod_bright", "AOD parlaklık sınırını kaldır", null, Icons.Rounded.BrightnessHigh),
         HookItem("sui_flashlight_low", "Düşük pilde feneri engelleme", null, Icons.Rounded.FlashlightOn),
     ),
     "Ayarlar" to listOf(
@@ -57,7 +67,13 @@ val HOOK_GROUPS = listOf(
         HookItem("set_any_font", "Her fontu kullanabil", null, Icons.Rounded.FontDownload),
         HookItem("set_battery_info", "Daha fazla pil bilgisi", "Döngü sayısı, üretim tarihi", Icons.Rounded.BatteryStd),
         HookItem("set_outdoor", "Dış mekan modunu aç", null, Icons.Rounded.WbSunny),
+        HookItem("set_wifi_speed", "Wi-Fi bağlantı hızını göster", null, Icons.Rounded.Wifi),
         HookItem("set_official", "Telefon durumu: Resmi", "Root/özel yazılım uyarısını gizler", Icons.Rounded.VerifiedUser),
+    ),
+    "Uygulamalar" to listOf(
+        HookItem("app_dual_all", "Dual Messenger: tüm uygulamalar", null, Icons.Rounded.ContentCopy),
+        HookItem("app_theme_trial", "Tema denemeleri hiç bitmesin", null, Icons.Rounded.Palette),
+        HookItem("app_notes_all", "Samsung Notes: tüm AI özellikleri", null, Icons.Rounded.EditNote),
     ),
 )
 
@@ -87,6 +103,11 @@ fun LsposedScreen() {
             items.forEach { h ->
                 var v by remember { mutableStateOf(prefs.getBoolean(h.key, false)) }
                 SwitchRow(tr(h.title), h.sub?.let { tr(it) }, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply() }
+                if (h.key == "sui_carrier" && v) {
+                    var cn by remember { mutableStateOf(prefs.getString("carrier_name", "") ?: "") }
+                    OutlinedTextField(cn, { cn = it; prefs.edit().putString("carrier_name", it).apply() }, Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(tr("Operatör adı")) }, colors = nFieldColors())
+                }
                 if (h.key == "keep_open_max" && v) {
                     var n by remember { mutableStateOf(prefs.getString("keep_open_num", "10") ?: "10") }
                     PillRow { listOf("5", "10", "15", "20", "30").forEach { x -> Pill(x, n == x) { n = x; prefs.edit().putString("keep_open_num", x).apply() } } }

@@ -123,7 +123,10 @@ A aynı zamanda bir LSPosed modülü (Xposed API 82). LSPosed Manager → Modül
 |---|---|
 | Sistem | 72 saatte bir PIN sormayı kapat · “Açık tut” sınırı · şarjdan çıkınca ekranı açma · FCM ağ sınırı · FLAG_SECURE / ekran görüntüsü kısıtı · tüm bildirim kategorileri kapatılabilir · tüm döndürme açıları |
 | SystemUI | kilit ekranı acil arama butonunu gizle · ekran görüntüsü sesi · bildirim gruplamayı kapat · bildirimleri hep genişlet · düşük pilde fener |
-| Ayarlar | En yüksek yenileme hızını zorla · her font · daha fazla pil bilgisi · dış mekan modu · telefon durumu “Resmi” |
+| Ayarlar | En yüksek yenileme hızını zorla · her font · daha fazla pil bilgisi · dış mekan modu · telefon durumu “Resmi” · Wi‑Fi bağlantı hızı |
+| SystemUI (ek) | Cihaz kontrolü / Smart View kutucuğunu gizle · veri kullanımı çubuğunu gizle · yüksek parlaklık uyarısı · durum çubuğuna çift dokun = uyku · kilit ekranında durum çubuğu · özel operatör adı · AOD durum çubuğu · AOD parlaklık sınırı |
+| Sistem (ek) | Uygulama yönlendirme engelleme (One UI 7+) |
+| Uygulamalar | Dual Messenger'da tüm uygulamalar · Tema denemeleri bitmesin · Samsung Notes tüm AI özellikleri |
 
 OneUIX'in kalan hook'ları (Telefon, Galeri, Store, Launcher, Bixby…) için DexKit gerekiyor, sırada.
 
@@ -153,7 +156,7 @@ OneUIX'in kalan hook'ları (Telefon, Galeri, Store, Launcher, Bixby…) için De
 | S Pen air action, Now Brief kartları | 🔒 Samsung Rutinler / S Pen servisine bağlı |
 
 ### Açıklama ve önizleme
-Her ayarın altında ne işe yaradığı yazar. Başlığın yanındaki ⓘ'ye dokununca, ayarın ekranda neyi değiştirdiğini kapalı/açık olarak canlandıran bir telefon önizlemesi açılır.
+Her ayarın altında ne işe yaradığı yazar. Satıra dokununca o ayara özel, önce/sonra canlandıran bir telefon önizlemesi ve anahtar açılır. Ana ekrandaki arama kutusu 230 ayarın tamamında (başlık + açıklama, TR/EN) arar ve sonuca dokununca doğrudan o ayarı açar.
 
 ### Yedek · geri dönüş
 - A ilk açıldığında, hiçbir şey değiştirmeden önce tüm `system / secure / global` ayarlarını `/sdcard/A/snapshots/0-ilk-durum` içine kaydeder.

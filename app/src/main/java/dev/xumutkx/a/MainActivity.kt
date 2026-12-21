@@ -265,7 +265,14 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
     var curtain by remember { mutableStateOf(false) }
     var keep by remember { mutableStateOf(Rules.flag(ctx, "keep_on_global")) }
     var shown by remember { mutableStateOf(false) }
+    var q by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { shown = true }
+    val results = remember(q, L.en) {
+        if (q.isBlank()) emptyList() else SEARCH_INDEX.entries.filter { (t, _) ->
+            val info = INFO[t]
+            listOf(t, tr(t), info?.tr ?: "", info?.en ?: "").any { it.contains(q.trim(), ignoreCase = true) }
+        }.take(60)
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -304,6 +311,20 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
                         Text(tr("SERVİS"), color = cs.onPrimary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
+                OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 12.dp), placeholder = { Text(tr("Ayarlarda ara…")) }, singleLine = true,
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = { if (q.isNotEmpty()) IconButton({ q = "" }) { Icon(Icons.Rounded.Close, null) } },
+                    colors = nFieldColors(), shape = RoundedCornerShape(22.dp))
+                if (q.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    if (results.isEmpty()) Hint(tr("Sonuç yok"))
+                    results.forEach { (t, mod) ->
+                        val m = MODULES.firstOrNull { it.id == mod }
+                        SettingRow(t, (m?.let { tr(it.title) + " · " } ?: "") + (INFO[t]?.text ?: ""), m?.icon ?: Icons.Rounded.Settings,
+                            onClick = { Focus.title = t; q = ""; open(mod) })
+                    }
+                    return@Column
+                }
                 Label(tr("Hızlı"))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickTile(Icons.Rounded.Contrast, tr("Perde"), curtain, Modifier.weight(1f)) { curtain = !curtain; AService.setCurtain(curtain) }
@@ -314,7 +335,7 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
                 Label(tr("Modüller"))
             }
         }
-        itemsIndexed(MODULES) { i, m ->
+        if (q.isBlank()) itemsIndexed(MODULES) { i, m ->
             val a by animateFloatAsState(if (shown) 1f else 0f, tween(380, delayMillis = 40 * i), label = "in")
             Column(
                 Modifier

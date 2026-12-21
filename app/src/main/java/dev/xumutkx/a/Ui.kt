@@ -94,7 +94,6 @@ fun Label(text: String, modifier: Modifier = Modifier) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(NRed))
         Spacer(Modifier.width(8.dp))
         Text(tr(text).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        InfoDot(text)
     }
 }
 
@@ -167,17 +166,19 @@ fun IconBadge(icon: ImageVector, size: Int = 38, tint: Color = MaterialTheme.col
 
 @Composable
 fun SettingRow(title: String, sub: String? = null, icon: ImageVector? = null, onClick: (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null) {
+    val info = remember(title, L.en) { infoFor(title) }
+    var sheet by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (info != null && matchesFocus(title)) { Focus.title = null; sheet = true } }
+    if (sheet && info != null) InfoSheet(title, info, null, {}) { sheet = false }
+    val click: (() -> Unit)? = onClick ?: info?.let { { sheet = true } }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (click != null) Modifier.clickable(onClick = click) else Modifier).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) { IconBadge(icon); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
-                InfoDot(title)
-            }
-            val d = sub?.let { tr(it) }?.takeIf { !it.contains('_') || it.contains(' ') } ?: infoFor(title)?.text
+            Text(tr(title), style = MaterialTheme.typography.bodyLarge)
+            val d = sub?.let { tr(it) }?.takeIf { !it.contains('_') || it.contains(' ') } ?: info?.text
             if (d != null) Text(d, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
@@ -187,14 +188,16 @@ fun SettingRow(title: String, sub: String? = null, icon: ImageVector? = null, on
 
 @Composable
 fun SwitchRow(title: String, sub: String? = null, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!checked) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    val info = remember(title, L.en) { infoFor(title) }
+    var sheet by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (info != null && matchesFocus(title)) { Focus.title = null; sheet = true } }
+    if (sheet && info != null) InfoSheet(title, info, checked, onChange) { sheet = false }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { if (info != null) sheet = true else onChange(!checked) }
+        .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { IconBadge(icon, tint = if (checked) Color.White else MaterialTheme.colorScheme.onSurface, bg = if (checked) NRed else MaterialTheme.colorScheme.surfaceContainerHighest); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
-                InfoDot(title)
-            }
-            val d = sub?.let { tr(it) }?.takeIf { !it.contains('_') || it.contains(' ') } ?: infoFor(title)?.text
+            Text(tr(title), style = MaterialTheme.typography.bodyLarge)
+            val d = sub?.let { tr(it) }?.takeIf { !it.contains('_') || it.contains(' ') } ?: info?.text
             if (d != null) Text(d, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onChange, colors = nSwitchColors())

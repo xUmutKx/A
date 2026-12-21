@@ -28,18 +28,6 @@ object Rules {
     fun set(c: Context, pkg: String, r: Rule) = sp(c).edit().apply { if (r.empty) remove(pkg) else putString(pkg, r.json()) }.apply()
     fun all(c: Context): Map<String, Rule> = sp(c).all.mapValues { Rule.parse(it.value as? String) }
 
-    /** Kural yokken dönülecek varsayılanlar. */
-    private fun dp(c: Context) = c.getSharedPreferences("defaults", Context.MODE_PRIVATE)
-    fun saveDefaults(c: Context) {
-        dp(c).edit()
-            .putString("hz", c.readSetting(Ns.SYSTEM, "peak_refresh_rate") ?: "")
-            .putString("minhz", c.readSetting(Ns.SYSTEM, "min_refresh_rate") ?: "")
-            .putString("t", c.readSetting(Ns.SYSTEM, "screen_off_timeout") ?: "30000")
-            .putString("r", c.readSetting(Ns.SYSTEM, "accelerometer_rotation") ?: "1")
-            .apply()
-    }
-    fun defaults(c: Context) = dp(c)
-
     /** Global ayarlar (prefs "a"). */
     fun flag(c: Context, k: String, def: Boolean = false) = c.getSharedPreferences("a", Context.MODE_PRIVATE).getBoolean(k, def)
     fun setFlag(c: Context, k: String, v: Boolean) = c.getSharedPreferences("a", Context.MODE_PRIVATE).edit().putBoolean(k, v).apply()

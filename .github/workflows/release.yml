@@ -13,15 +13,18 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
+      # elle dağıtılan 1.0.14 deneme sürümünün üstüne kurulabilsin diye +2
+      - run: echo "A_BUILD=$((GITHUB_RUN_NUMBER + 2))" >> "$GITHUB_ENV"
       - run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
-      - run: cp app/build/outputs/apk/release/app-release.apk A-v1.0.${{ github.run_number }}.apk
+      - run: cp app/build/outputs/apk/release/app-release.apk A-v1.0.${{ env.A_BUILD }}.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: A-v1.0.${{ github.run_number }}
-          path: A-v1.0.${{ github.run_number }}.apk
+          name: A-v1.0.${{ env.A_BUILD }}
+          path: A-v1.0.${{ env.A_BUILD }}.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: A v1.0.${{ github.run_number }}
-          files: A-v1.0.${{ github.run_number }}.apk
+          tag_name: v1.0.${{ env.A_BUILD }}
+          target_commitish: ${{ github.sha }}
+          name: A v1.0.${{ env.A_BUILD }}
+          files: A-v1.0.${{ env.A_BUILD }}.apk
           make_latest: true

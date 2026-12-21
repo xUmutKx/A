@@ -12,8 +12,9 @@ android {
         minSdk = 26
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        val build = System.getenv("A_BUILD") ?: System.getenv("GITHUB_RUN_NUMBER")
+        versionCode = (build ?: "1").toInt()
+        versionName = "1.0." + (build ?: "0")
     }
     signingConfigs {
         create("rel") {

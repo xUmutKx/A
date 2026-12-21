@@ -30,6 +30,15 @@ object Root {
         return ok
     }
 
+    /**
+     * Komutu init'in mount alanında çalıştırır. Uygulamadan açılan su, Android'in veri izolasyonu yüzünden
+     * başka uygulamaların /data/data klasörlerini göremeyebilir. Bu alanda /sdcard yerine /data/media/0 kullan.
+     */
+    fun global(cmd: String): String {
+        val q = "'" + cmd.replace("'", "'\\''") + "'"
+        return "if nsenter -t 1 -m true 2>/dev/null; then nsenter -t 1 -m sh -c $q; else sh -c $q; fi"
+    }
+
     /** resetprop (Magisk/KernelSU) varsa onu, yoksa setprop kullan. */
     fun prop(key: String, value: String) =
         "if command -v resetprop >/dev/null 2>&1; then resetprop $key $value; else setprop $key $value; fi"

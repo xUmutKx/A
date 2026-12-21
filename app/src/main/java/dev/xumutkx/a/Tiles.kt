@@ -39,3 +39,9 @@ class SysUiTile : TileService() {
     }
     override fun onClick() { thread { Root.execBlocking("pkill -f com.android.systemui") } }
 }
+
+/** Acil durum: gezinme çubuğu, çözünürlük, DPI ve gizli ikonları geri getirir. */
+class FixTile : TileService() {
+    override fun onStartListening() { qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() } }
+    override fun onClick() { thread { Root.execBlocking(PANIC_CMD) } }
+}

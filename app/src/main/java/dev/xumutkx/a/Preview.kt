@@ -135,6 +135,7 @@ private fun StatusBar(p: P, on: Boolean, k: String, hl: Color) {
 
 @Composable
 private fun Scene(p: P, on: Boolean, t: Float, k: String, hl: Color, dim: Color) {
+    if (HookScene(on, k, hl)) return
     when (p) {
         P.STATUS -> StatusScene(on, t, k, dim)
         P.NOTIF -> NotifScene(on, t, k, hl)
@@ -483,4 +484,130 @@ private fun BackOfPhone(t: Float, hl: Color) {
             T(if (t > .5f) "tap · tap" else "", 9)
         }
     }
+}
+
+// ───────── hook başına önce/sonra sahneleri ─────────
+
+/** Büyütülmüş durum çubuğu. */
+@Composable private fun Sb(left: List<String>, right: List<String>, pad: Int = 8, top: Boolean = false, size: Int = 10, hl: Color) =
+    Box(Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(10.dp)).background(Card).border(1.dp, hl, RoundedCornerShape(10.dp)).padding(horizontal = pad.dp, vertical = 3.dp)) {
+        val v = if (top) Alignment.Top else Alignment.CenterVertically
+        Row(Modifier.align(if (top) Alignment.TopStart else Alignment.CenterStart), verticalAlignment = v) { left.forEach { T("$it ", size) } }
+        Row(Modifier.align(if (top) Alignment.TopEnd else Alignment.CenterEnd), verticalAlignment = v) { right.forEach { T(" $it", size) } }
+    }
+
+/** Kutucuklar; boş olanlar çizilmez. */
+@Composable private fun Tl(items: List<String>, mark: String = "") = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    items.filter { it.isNotEmpty() }.chunked(3).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { n -> Box(Modifier.size(46.dp).clip(CircleShape).background(if (n == mark) NRed else Tile), contentAlignment = Alignment.Center) { T(n, 8) } }
+        }
+    }
+}
+
+/** Uygulama içi satır listesi. İkinci değer: satır vurgulu mu. */
+@Composable private fun Ls(title: String, rows: List<Pair<String, Boolean>>) = Column(Modifier.fillMaxWidth()) {
+    T(tr(title), 9, Color.White.copy(.6f), false, Modifier.padding(bottom = 6.dp))
+    rows.filter { it.first.isNotEmpty() }.forEach { (s, m) ->
+        Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(8.dp)).background(Card)
+            .then(if (m) Modifier.border(1.dp, NRed, RoundedCornerShape(8.dp)) else Modifier).padding(8.dp)) { T(tr(s), 8, mono = false) }
+    }
+}
+
+/** Uyarı penceresi. */
+@Composable private fun Dlg(text: String, show: Boolean) = if (show) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Tile).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Ic(Icons.Rounded.Warning, 18, NRed); T(tr(text), 8, mono = false, m = Modifier.padding(vertical = 6.dp)); T("OK", 9, NRed)
+    }
+} else T("✓", 26, Color(0xFF00C853))
+
+private fun yn(on: Boolean, a: String, b: String) = if (on) a else b
+
+/** Bu ayarın kendine özel sahnesi varsa çizer. */
+@Composable
+private fun HookScene(on: Boolean, k: String, hl: Color): Boolean {
+    val body: (@Composable ColumnScope.() -> Unit)? = when (k) {
+        "“Açık tut” uygulama sınırı" -> ({ Ls("Son uygulamalar", (1..6).map { "📌 " + tr("Uygulama") + " $it" + (if (!on && it > 3) " ✕" else "") to (on && it > 3) }) })
+        "Uygulama yönlendirme engelleme" -> ({ Dlg("Başka uygulama açılmak isteniyor", !on); if (on) T(tr("engellendi"), 8, NRed) })
+        "Bildirimleri hep genişletilmiş göster" -> ({ repeat(2) { NotifCard(Modifier.padding(bottom = 4.dp), hl, "WhatsApp", expanded = on) } })
+        "Hızlı ayarlarda Cihaz kontrolü kutucuğunu gizle" -> ({ Tl(listOf("Wi-Fi", "BT", yn(on, "", "Ev"), "Ses", "DND", "NFC"), "Ev") })
+        "Hızlı ayarlarda Smart View kutucuğunu gizle" -> ({ Tl(listOf("Wi-Fi", "BT", yn(on, "", "View"), "Ses", "DND", "NFC"), "View") })
+        "Hızlı ayarlarda veri kullanımı çubuğunu gizle" -> ({ Tl(listOf("Wi-Fi", "BT", "Ses")); Spacer(Modifier.height(10.dp)); if (!on) Ls("", listOf("12,4 GB / 20 GB" to true)) })
+        "Yüksek parlaklık uyarısını kapat" -> ({ Dlg("Yüksek parlaklık pili tüketir", !on) })
+        "Durum çubuğuna çift dokun: ekranı kapat" -> ({ Sb(listOf("12:34"), listOf("▮"), hl = hl); Ic(Icons.Rounded.TouchApp, 24, NRed, Modifier.padding(8.dp)); T(tr(yn(on, "2× → ekran kapanır", "2× → bir şey olmaz")), 8) })
+        "Kilit ekranında durum çubuğunu gizle" -> ({ if (!on) Sb(listOf("12:34"), listOf("5G", "▮85%"), hl = hl); Spacer(Modifier.height(30.dp)); Ic(Icons.Rounded.Lock, 24); T("12:34", 28) })
+        "Özel operatör adı" -> ({ T("12:34", 28); Spacer(Modifier.height(14.dp)); T(yn(on, "A ●", "Turkcell"), 14, if (on) NRed else Color.White) })
+        "AOD'de durum çubuğunu gizle" -> ({ if (!on) Sb(listOf("✉"), listOf("▮85%"), hl = hl); Spacer(Modifier.height(30.dp)); T("12:34", 28, Color.White.copy(.5f)) })
+        "AOD parlaklık sınırını kaldır" -> ({ T("12:34", 34, Color.White.copy(if (on) 1f else .25f)); T("AOD", 9, Color.Gray) })
+        "Durum çubuğu içeriğini üste hizala" -> ({ Sb(listOf("12:34"), listOf("▮85%"), top = on, hl = hl) })
+        "Durum çubuğu yan boşlukları" -> ({ Sb(listOf("12:34"), listOf("▮85%"), pad = if (on) 34 else 6, hl = hl) })
+        "Yalnızca pil simgesi" -> ({ Sb(listOf("12:34"), listOf("5G", "▮", yn(on, "", "85%")), size = 14, hl = hl); Spacer(Modifier.height(14.dp)); Ic(Icons.Rounded.BatteryFull, 56, if (on) NRed else Color.White); T(yn(on, "", "%85"), 14) })
+        "Pilde şarj / güç tasarrufu işaretini gizle" -> ({ Sb(listOf("12:34"), listOf("▮" + yn(on, "", "⚡")), size = 16, hl = hl); Spacer(Modifier.height(14.dp)); Box(contentAlignment = Alignment.Center) { Ic(Icons.Rounded.BatteryFull, 64, Color(0xFFFFB300)); if (!on) Ic(Icons.Rounded.Bolt, 26, Color.Black) } })
+        "Arama kaydını etkinleştir" -> ({ Ic(Icons.Rounded.Call, 30); T("+90 5•• ••• •• ••", 10); Spacer(Modifier.height(16.dp)); if (on) { Ic(Icons.Rounded.Mic, 28, NRed); T(tr("Kaydet"), 9, NRed) } else T("—", 9, Color.Gray) })
+        "Pil simgesi boyutu" -> ({ Ic(Icons.Rounded.BatteryFull, if (on) 80 else 36, if (on) NRed else Color.White) })
+        "Pil yüzdesinde % işaretini gizle", "Pil yazısında % işaretini gizle" -> ({ Sb(listOf("12:34"), listOf("▮", yn(on, "85", "85%")), size = 14, hl = hl) })
+        "Pil seviyesini yazıyla ekle" -> ({ Sb(listOf("12:34"), listOf("▮", yn(on, "85%", "")), size = 14, hl = hl) })
+        "Saati saniyeli göster" -> ({ Sb(listOf(yn(on, "12:34:56", "12:34")), listOf("▮"), size = 14, hl = hl) })
+        "Saat yazı boyutu" -> ({ Sb(listOf("12:34"), listOf("▮"), size = if (on) 20 else 11, hl = hl) })
+        "Saat biçimi (özel)" -> ({ Sb(listOf(yn(on, "Pzt 12:34", "12:34")), listOf("▮"), size = 13, hl = hl) })
+        "Güvenli Klasör simgesini gizle" -> ({ Sb(listOf("12:34", yn(on, "", "🔒")), listOf("▮"), size = 13, hl = hl) })
+        "Bluetooth simgesini geri getir" -> ({ Sb(listOf("12:34"), listOf(yn(on, "ᛒ", ""), "5G", "▮"), size = 13, hl = hl) })
+        "Durum çubuğu bildirim simgesi sayısı" -> ({ Sb(listOf("12:34") + List(if (on) 8 else 3) { "●" } + yn(on, "", "•"), listOf("▮"), size = 9, hl = hl) })
+        "Renkli bildirim simgeleri" -> ({
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Color(0xFF25D366), Color(0xFFE1306C), Color(0xFF1DA1F2), Color(0xFFFFC400)).forEach { Bx(26, 26, if (on) it else Color.White, 8) }
+            }
+        })
+        "Ağ hızını gerçek zamanlı göster" -> ({ Sb(listOf("12:34", yn(on, "↓2.4MB/s", "")), listOf("▮"), size = 11, hl = hl) })
+        "Hızlı ayarlarda 5G kutucuğu" -> ({ Tl(listOf("Wi-Fi", "BT", "Ses", yn(on, "5G", "")), "5G") })
+        "Kutucuk bölümünü hep açık tut" -> ({ Tl(listOf("Wi-Fi", "BT", "Ses") + if (on) listOf("NFC", "DND", "GPS", "VPN", "Fener", "Uçak") else emptyList()); T(if (on) "" else "▼", 14) })
+        "Ses silici bannerını gizle" -> ({ if (!on) Ls("", listOf("Ses silici · dinlemek için dokun" to true)); Tl(listOf("Wi-Fi", "BT", "Ses")) })
+        "AOD: sadece duvar kâğıdı" -> ({ Box(Modifier.size(120.dp, 180.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF263238)), contentAlignment = Alignment.Center) { if (!on) T("12:34\n✉ ▮85%", 14) } })
+        "AOD: şarj bilgisini gizle" -> ({ T("12:34", 30); Spacer(Modifier.height(30.dp)); T(tr(yn(on, "", "⚡ 34 dk sonra dolu")), 9, NRed) })
+        "AOD/Kilit: ay takvimi" -> ({ T("12:34", 30); T("Pzt 21 Ara" + yn(on, " · 十一月十三", ""), 9) })
+        "Medya devam eden etkinliğini gizle" -> ({ Sb(listOf("12:34", yn(on, "", "(♪ Spotify)")), listOf("▮"), hl = hl) })
+        "Telefon durumu: Resmi" -> ({ Ls("Telefon durumu", listOf(yn(on, "Resmi ✓", "Özel ✕") to on)) })
+        "Wi-Fi bağlantı hızını göster" -> ({ Ls("Wi-Fi", listOf("Ev-5G" + yn(on, "\n↑866 ↓866 Mbps", "") to on, "Komşu" to false)) })
+        "Dual Messenger: tüm uygulamalar" -> ({ Ls("Dual Messenger", listOf("WhatsApp" to false, "Telegram" to false) + if (on) listOf("Instagram" to true, "Spotify" to true, "Oyun" to true) else emptyList()) })
+        "Tema denemeleri hiç bitmesin" -> ({ Dlg("Deneme süresi doldu", !on) })
+        "Samsung Notes: tüm AI özellikleri" -> ({ Ls("Notes AI", if (on) listOf("Özetle" to true, "Çevir" to true, "Matematik" to true, "Görsel üret" to true) else listOf("Özetle" to false)) })
+        "Launcher: kısayol rozetini kaldır" -> ({ Box { Bx(72, 72, Tile, 20); if (!on) Box(Modifier.align(Alignment.BottomEnd).size(22.dp).clip(CircleShape).background(Color.White)) } })
+        "Launcher: “Tümünü kapat” düğmesini gizle" -> ({ Bx(110, 150, Card, 14); Spacer(Modifier.height(10.dp)); if (!on) Ls("", listOf("Tümünü kapat" to true)) })
+        "Launcher: uygulama aramasını gizle" -> ({ if (!on) Ls("", listOf("🔍 Ara" to true)); Tl(listOf("A", "B", "C", "D", "E", "F")) })
+        "Launcher: dock alt boşluğu" -> ({ Spacer(Modifier.weight(1f)); Tl(listOf("☎", "✉", "◉")); Spacer(Modifier.height(if (on) 48.dp else 6.dp)) })
+        "Kamera: gizli menüler" -> ({ Ls("Kamera ayarları", listOf("Izgara" to false) + if (on) listOf("Deklanşör sesi" to true, "Auto HDR" to true, "Log video" to true, "Filigran" to true) else emptyList()) })
+        "Kamera: sıcaklık kısıtını kapat" -> ({ Dlg("Telefon çok sıcak, kamera kapatılacak", !on) })
+        "Health Monitor: ülke kontrolünü atla" -> ({ Dlg("Ülkende kullanılamıyor", !on) })
+        "Samsung Health: Keşfet/promosyon gizle" -> ({ Ls("Samsung Health", listOf("Adım 6.214" to false, "Uyku 7s" to false, yn(on, "", "Keşfet · reklam") to true)) })
+        "Fotoğraf düzenleme: AI filigranı kaldır", "SketchBook: AI filigranı kaldır" -> ({
+            Box(Modifier.size(130.dp, 160.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF37474F))) { if (!on) T("✦ AI-generated", 8, m = Modifier.align(Alignment.BottomStart).padding(6.dp)) }
+        })
+        "Smart Manager CN: Resmi durum" -> ({ Ls("Smart Manager", listOf(yn(on, "Resmi ✓", "Değiştirilmiş ✕") to on)) })
+        "Mesajlar: RCS’i aç" -> ({ Ls("Mesajlar", listOf("Merhaba" to false, yn(on, "✓✓ Okundu · RCS", "SMS") to on)) })
+        "Mesajlar: spam/engelleme özellikleri" -> ({ Ls("Mesaj menüsü", listOf("Sil" to false) + if (on) listOf("Numarayı engelle" to true, "Spam bildir" to true) else emptyList()) })
+        "Dosyalarım: güncelleme yönlendirmesini düzelt" -> ({ Dlg("Güncelleme gerekli", !on) })
+        "NFC: kart filtresi" -> ({ Ic(Icons.Rounded.Nfc, 44, if (on) NRed else Color.White); T(tr(yn(on, "kart yok sayıldı", "kart okundu")), 9) })
+        "Hava durumu: Çin sağlayıcısı" -> ({ Ic(Icons.Rounded.WbCloudy, 40); T("21°", 22); T(yn(on, "China Weather", "The Weather Channel"), 8, if (on) NRed else Color.Gray) })
+        "Takvim: yerel tatil gösterimi" -> ({ Ls("Takvim", listOf("21 Aralık" to false, yn(on, "Tatil günü", "") to true)) })
+        "Diğer cihazlarda arama/SMS" -> ({ Row { Ic(Icons.Rounded.PhoneAndroid, 34); Ic(Icons.Rounded.SwapHoriz, 22, if (on) NRed else Color.Gray, Modifier.padding(horizontal = 6.dp)); Ic(Icons.Rounded.TabletAndroid, 34, if (on) Color.White else Color.Gray) } })
+        "S Pen çeviri: Google" -> ({ Ls("S Pen çeviri", listOf("hello → merhaba" to false, yn(on, "Google", "Baidu") to on)) })
+        "Galeri: tüm ayarlar" -> ({ Ls("Galeri ayarları", listOf("Görünüm" to false) + if (on) listOf("Çöp kutusu" to true, "HEIF dönüştür" to true, "Ses silici" to true) else emptyList()) })
+        "Galeri: Studio menüsünü gizle" -> ({ Spacer(Modifier.weight(1f)); Tl(listOf("♡", "✎", yn(on, "", "Studio"), "⋮"), "Studio") })
+        "Tarayıcı: daha fazla oynatma hızı" -> ({ Tl(listOf("1x", "1.5x", "2x") + if (on) listOf("3x", "4x", "0.25x") else emptyList()) })
+        "Tarayıcı: ülke kodu" -> ({ Ic(Icons.Rounded.Public, 44); T(yn(on, "US", "TR"), 22, if (on) NRed else Color.White) })
+        "Tarayıcı: özel sekmeyi normal aç" -> ({ Sb(if (on) listOf("⌂", "[ adres ]") else listOf("✕", "özel sekme"), listOf(yn(on, "▢3", "")), hl = hl) })
+        "Watch: bölge kontrolünü atla" -> ({ Ic(Icons.Rounded.Watch, 50); T(tr(yn(on, "eşleşti ✓", "bölge desteklenmiyor")), 9, if (on) Color(0xFF00C853) else NRed) })
+        "Watch: Çin Wear OS GMS paketi" -> ({ Ic(Icons.Rounded.Watch, 50); Ls("", listOf("Wear OS" to false) + if (on) listOf("wearable.app.cn" to true) else emptyList()) })
+        "Güç menüsünü değiştir" -> ({ Tl(if (on) listOf("Kapat", "Restart", "Recov.", "DL", "SysUI") else listOf("Kapat", "Restart", "Acil"), "Recov.") })
+        "Özel ikon sırası" -> ({ Sb(listOf("12:34"), if (on) listOf("⏰", "ᛒ", "Wi", "5G", "▮") else listOf("ᛒ", "⏰", "5G", "Wi", "▮"), size = 12, hl = hl) })
+        "Hepsinde ayır" -> ({ if (on) repeat(3) { NotifCard(Modifier.padding(bottom = 4.dp), null, "Mesaj ${it + 1}") } else NotifCard(Modifier, hl, "3 mesaj") })
+        "Ses tuşlarında A panelini göster" -> ({ Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) { if (on) listOf(130, 80, 100).forEach { Bx(30, it, NRed, 14) } else Bx(18, 110, Color.White, 9) } })
+        "AMOLED siyah arka plan" -> ({ Box(Modifier.size(120.dp, 180.dp).clip(RoundedCornerShape(14.dp)).background(if (on) Color.Black else Color(0xFF1F2430)).border(1.dp, hl, RoundedCornerShape(14.dp))) })
+        "Güç tuşu anında kilitlesin" -> ({ Ic(if (on) Icons.Rounded.Lock else Icons.Rounded.LockOpen, 48, if (on) NRed else Color.White); T(tr(yn(on, "hemen kilitli", "5 sn sonra")), 9) })
+        "Bildirim içeriğini göster" -> ({ NotifCard(Modifier, hl, if (on) "Ali: akşam geliyor musun?" else "1 yeni mesaj") })
+        else -> null
+    }
+    if (body == null) return false
+    Column(Modifier.fillMaxSize().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, content = body)
+    return true
 }

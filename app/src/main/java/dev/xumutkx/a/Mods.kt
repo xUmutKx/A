@@ -5,10 +5,12 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +66,7 @@ val HOOK_GROUPS = listOf(
     "SystemUI" to listOf(
         HookItem("sui_no_emergency", "Kilit ekranında acil arama butonunu gizle", null, Icons.Rounded.LocalHospital),
         HookItem("sui_no_shot_sound", "Ekran görüntüsü sesini kapat", null, Icons.Rounded.VolumeOff),
-        HookItem("sui_no_grouping", "Bildirim gruplamayı kapat", null, Icons.Rounded.ViewAgenda),
+        HookItem("sui_no_grouping", "Bildirim gruplamayı kapat", "Tüm uygulamalarda. Tek tek seçmek için “Bildirim grupları” modülü", Icons.Rounded.ViewAgenda),
         HookItem("sui_expand_notif", "Bildirimleri hep genişletilmiş göster", null, Icons.Rounded.UnfoldMore),
         HookItem("sui_hide_devctl", "Hızlı ayarlarda Cihaz kontrolü kutucuğunu gizle", null, Icons.Rounded.Devices),
         HookItem("sui_hide_smartview", "Hızlı ayarlarda Smart View kutucuğunu gizle", null, Icons.Rounded.Cast),
@@ -79,6 +81,7 @@ val HOOK_GROUPS = listOf(
         HookItem("sui_sb_top", "Durum çubuğu içeriğini üste hizala", null, Icons.Rounded.VerticalAlignTop),
         HookItem("sui_sb_pad", "Durum çubuğu yan boşlukları", null, Icons.Rounded.SpaceBar),
         HookItem("sui_batt_scale", "Pil simgesi boyutu", null, Icons.Rounded.BatteryFull),
+        HookItem("sui_batt_nobolt", "Pilde şarj / güç tasarrufu işaretini gizle", "LSPosed gerekir; One UI yenile", Icons.Rounded.OfflineBolt),
         HookItem("sui_batt_nosign", "Pil yüzdesinde % işaretini gizle", null, Icons.Rounded.Percent),
         HookItem("sui_batt_text", "Pil seviyesini yazıyla ekle", null, Icons.Rounded.Numbers),
         HookItem("sui_batt_text_nosign", "Pil yazısında % işaretini gizle", null, Icons.Rounded.Percent),
@@ -107,6 +110,7 @@ val HOOK_GROUPS = listOf(
         HookItem("set_official", "Telefon durumu: Resmi", "Root/özel yazılım uyarısını gizler", Icons.Rounded.VerifiedUser),
     ),
     "Uygulamalar" to listOf(
+        HookItem("call_rec", "Arama kaydını etkinleştir", "Telefon uygulamasında kayıt düğmesi. LSPosed kapsamında Telefon ve Arama uygulamalarını işaretle", Icons.Rounded.Mic),
         HookItem("app_dual_all", "Dual Messenger: tüm uygulamalar", null, Icons.Rounded.ContentCopy),
         HookItem("app_theme_trial", "Tema denemeleri hiç bitmesin", null, Icons.Rounded.Palette),
         HookItem("app_notes_all", "Samsung Notes: tüm AI özellikleri", null, Icons.Rounded.EditNote),
@@ -140,11 +144,41 @@ val HOOK_GROUPS = listOf(
 )
 
 @Composable
+fun HookRow(h: HookItem, prefs: SharedPreferences, onToggle: (Boolean) -> Unit = {}) {
+    var v by remember(h.key) { mutableStateOf(prefs.getBoolean(h.key, false)) }
+    val uixOff = rememberUixOff()
+    SwitchRow(h.title, h.sub, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply(); if (it) uixOff(h.key); onToggle(it) }
+    if (h.key == "sui_carrier" && v) {
+        var cn by remember { mutableStateOf(prefs.getString("carrier_name", "") ?: "") }
+        OutlinedTextField(cn, { cn = it; prefs.edit().putString("carrier_name", it).apply() }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(tr("Operatör adı")) }, colors = nFieldColors())
+    }
+    if (v) HOOK_INPUTS[h.key]?.forEach { f ->
+        var t by remember(f.key) { mutableStateOf(prefs.getString(f.key, f.def) ?: f.def) }
+        OutlinedTextField(t, { t = it; prefs.edit().putString(f.key, it).apply() }, Modifier.fillMaxWidth(), singleLine = f.single,
+            label = { Text(tr(f.label)) }, colors = nFieldColors())
+    }
+    if (h.key == "keep_open_max" && v) {
+        var n by remember { mutableStateOf(prefs.getString("keep_open_num", "10") ?: "10") }
+        PillRow { listOf("5", "10", "15", "20", "30").forEach { x -> Pill(x, n == x) { n = x; prefs.edit().putString("keep_open_num", x).apply() } } }
+    }
+}
+
+/** Yalnızca saat ya da Çin yazılımı olanların işine yarayanlar: ayrı, kapalı bölümde. */
+private val NICHE = setOf("app_watch_region", "app_watch_gms", "app_weather_cn", "dex_smcn_official", "app_calendar_holiday", "app_mdec_cn", "fcm_unlimit")
+
+@Composable
 fun LsposedScreen() {
     val ctx = LocalContext.current
     val su = rememberSu()
     val prefs = remember { ctx.hookPrefs() }
     val active = remember { HookState.active() }
+    var q by rememberSaveable { mutableStateOf("") }
+    var onlyOn by rememberSaveable { mutableStateOf(false) }
+    var rev by remember { mutableIntStateOf(0) }
+    var niche by rememberSaveable { mutableStateOf(false) }
+    var askOff by remember { mutableStateOf(false) }
+    val count = remember(rev) { HOOK_GROUPS.sumOf { g -> g.second.count { prefs.getBoolean(it.key, false) } } }
     Label("Durum")
     NCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -152,36 +186,50 @@ fun LsposedScreen() {
             Spacer(Modifier.width(10.dp))
             Text(tr(if (active) "LSPosed modülü aktif" else "LSPosed modülü aktif değil"), style = MaterialTheme.typography.bodyLarge)
         }
-        Hint(tr("LSPosed Manager → Modüller → A'yı aç. Kapsam: Sistem çerçevesi, Sistem UI, Ayarlar. Değişiklikler ilgili uygulama yeniden başlayınca uygulanır."))
+        Hint("LSPosed Manager → Modüller → A'yı aç. Kapsam: Sistem çerçevesi, Sistem UI, Ayarlar. Değişiklikler ilgili uygulama yeniden başlayınca uygulanır.")
         PillRow {
+            Pill("One UI yenile") { su(REFRESH_ONEUI) }
             Pill("SystemUI yenile") { su("pkill -f com.android.systemui") }
             Pill("Ayarları yeniden başlat") { su("am force-stop com.android.settings") }
             Pill("Hızlı yeniden başlat") { su("setprop ctl.restart zygote") }
+            Pill("Tüm hook'ları kapat") { askOff = true }
         }
     }
+    OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 12.dp), placeholder = { Text(tr("Hook ara…")) }, singleLine = true,
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+        trailingIcon = { if (q.isNotEmpty()) IconButton({ q = "" }) { Icon(Icons.Rounded.Close, null) } },
+        colors = nFieldColors(), shape = RoundedCornerShape(22.dp))
+    Row(Modifier.padding(top = 10.dp)) { Pill(tr("Açık olanlar") + " ($count)", onlyOn) { onlyOn = !onlyOn } }
+    fun matches(h: HookItem) = (!onlyOn || prefs.getBoolean(h.key, false)) && (q.isBlank() || listOf(h.title, tr(h.title), h.sub ?: "", tr(h.sub ?: ""),
+        INFO[h.title]?.tr ?: "", INFO[h.title]?.en ?: "").any { it.contains(q.trim(), ignoreCase = true) })
+    var found = 0
     HOOK_GROUPS.forEach { (group, items) ->
-        Label(group)
-        NCard {
-            items.forEach { h ->
-                var v by remember { mutableStateOf(prefs.getBoolean(h.key, false)) }
-                SwitchRow(tr(h.title), h.sub?.let { tr(it) }, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply() }
-                if (h.key == "sui_carrier" && v) {
-                    var cn by remember { mutableStateOf(prefs.getString("carrier_name", "") ?: "") }
-                    OutlinedTextField(cn, { cn = it; prefs.edit().putString("carrier_name", it).apply() }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(tr("Operatör adı")) }, colors = nFieldColors())
-                }
-                if (v && h.key in HOOK_INPUTS) HOOK_INPUTS[h.key]!!.forEach { f ->
-                    var t by remember(f.key) { mutableStateOf(prefs.getString(f.key, f.def) ?: f.def) }
-                    OutlinedTextField(t, { t = it; prefs.edit().putString(f.key, it).apply() }, Modifier.fillMaxWidth(), singleLine = f.single,
-                        label = { Text(tr(f.label)) }, colors = nFieldColors())
-                }
-                if (h.key == "keep_open_max" && v) {
-                    var n by remember { mutableStateOf(prefs.getString("keep_open_num", "10") ?: "10") }
-                    PillRow { listOf("5", "10", "15", "20", "30").forEach { x -> Pill(x, n == x) { n = x; prefs.edit().putString("keep_open_num", x).apply() } } }
-                }
-            }
+        val shown = remember(q, onlyOn, L.en) { items.filter { it.key !in NICHE && matches(it) } }
+        if (shown.isNotEmpty()) {
+            found += shown.size
+            Label(group)
+            NCard { shown.forEach { h -> key(h.key, rev) { HookRow(h, prefs) { rev++ } } } }
         }
     }
+    val extra = remember(q, onlyOn, L.en) { HOOK_GROUPS.flatMap { it.second }.filter { it.key in NICHE && matches(it) } }
+    if (extra.isNotEmpty()) {
+        found += extra.size
+        val open = niche || q.isNotBlank() || onlyOn
+        Label("Saat · Çin modeli")
+        NCard {
+            SettingRow("Çoğu telefonda gerekmeyenler", null, Icons.Rounded.Watch, onClick = { niche = !niche }) {
+                Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+            }
+            if (open) extra.forEach { h -> key(h.key, rev) { HookRow(h, prefs) { rev++ } } }
+        }
+    }
+    if (found == 0) Hint("Sonuç yok")
+    if (askOff) Confirm("Tüm hook'ları kapat", "Bütün LSPosed anahtarları kapatılacak ve One UI yenilenecek. Devam?", onYes = {
+        val e = prefs.edit()
+        HOOK_GROUPS.forEach { g -> g.second.forEach { e.putBoolean(it.key, false) } }
+        e.putBoolean("pm_custom", false).putBoolean("icon_order_on", false).putString("ungroup_pkgs", "").apply()
+        rev++; su(REFRESH_ONEUI)
+    }, onDismiss = { askOff = false })
 }
 
 // ───────────────────────── YEDEK / GERİ DÖNÜŞ ─────────────────────────
@@ -234,9 +282,7 @@ fun BackupScreen() {
         }
         Spacer(Modifier.height(6.dp))
         NOutlined(tr("Good Lock yedeği → Samsung uygulamalarına geri yükle"), Modifier.fillMaxWidth()) {
-            scope.launch { Root.exec(SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
-                "[ -d /sdcard/A/samsung/$p ] && [ -d /data/data/$p ] && { am force-stop $p; u=\$(stat -c %u /data/data/$p); cp -rf /sdcard/A/samsung/$p/* /data/data/$p/; chown -R \$u:\$u /data/data/$p; restorecon -R /data/data/$p; }"
-            } + "; true") }
+            scope.launch { Root.exec(SAMSUNG_RESTORE) }
         }
     }
     Label("Geri dönüş noktaları")

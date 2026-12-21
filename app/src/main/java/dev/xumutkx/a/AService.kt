@@ -31,20 +31,19 @@ class AService : AccessibilityService() {
     private var keepView: View? = null
     private var curtainView: View? = null
     private var lastPkg = ""
-    private var lastCmd = ""
     private var savedVol = -1
 
     private val power = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+            if (i.action == android.content.Intent.ACTION_SCREEN_OFF) { curtain(false); return }
             RoutineStore.fire(c, "charge", if (i.action == android.content.Intent.ACTION_POWER_CONNECTED) "on" else "off")
         }
     }
 
     override fun onServiceConnected() {
         instance = this
-        Rules.saveDefaults(this)
         registerReceiver(power, android.content.IntentFilter().apply {
-            addAction(android.content.Intent.ACTION_POWER_CONNECTED); addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
+            addAction(android.content.Intent.ACTION_POWER_CONNECTED); addAction(android.content.Intent.ACTION_POWER_DISCONNECTED); addAction(android.content.Intent.ACTION_SCREEN_OFF)
         })
     }
 
@@ -62,23 +61,32 @@ class AService : AccessibilityService() {
         RoutineStore.fire(this, "app", pkg)
     }
 
+    /** Yalnızca kuralı olan uygulamada ayar değiştirilir; çıkınca önceki değer geri yazılır. */
     private fun apply(pkg: String) {
         val r = Rules.get(this, pkg)
-        val d = Rules.defaults(this)
+        val saved = getSharedPreferences("applied", MODE_PRIVATE)
         val c = mutableListOf<String>()
-        if (r.hz > 0) { c += put(Ns.SYSTEM, "peak_refresh_rate", "${r.hz}.0"); c += put(Ns.SYSTEM, "min_refresh_rate", "${r.hz}.0") }
-        else {
-            d.getString("hz", "")?.takeIf { it.isNotBlank() && it != "null" }?.let { c += put(Ns.SYSTEM, "peak_refresh_rate", it) }
-            d.getString("minhz", "")?.takeIf { it.isNotBlank() && it != "null" }?.let { c += put(Ns.SYSTEM, "min_refresh_rate", it) }
+        val edit = saved.edit()
+        fun control(key: String, want: String?) {
+            val prev = saved.getString(key, null)
+            if (want != null) {
+                if (prev == null) edit.putString(key, readSetting(Ns.SYSTEM, key) ?: "")
+                c += put(Ns.SYSTEM, key, want)
+            } else if (prev != null) {
+                c += if (prev.isEmpty() || prev == "null") del(Ns.SYSTEM, key) else put(Ns.SYSTEM, key, prev)
+                edit.remove(key)
+            }
         }
-        c += put(Ns.SYSTEM, "screen_off_timeout", if (r.timeoutSec > 0) "${r.timeoutSec * 1000}" else d.getString("t", "30000")!!)
-        c += put(Ns.SYSTEM, "accelerometer_rotation", if (r.rotate >= 0) "${r.rotate}" else d.getString("r", "1")!!)
-        if (r.brightMax >= 0) {
-            val cur = readSetting(Ns.SYSTEM, "screen_brightness")?.toIntOrNull() ?: 0
-            if (cur > r.brightMax) c += put(Ns.SYSTEM, "screen_brightness", "${r.brightMax}")
-        }
-        val cmd = c.joinToString("; ")
-        if (cmd != lastCmd) { lastCmd = cmd; thread { Root.execBlocking(cmd) } }
+        val hz = r.hz.takeIf { it > 0 }?.let { "$it.0" }
+        control("peak_refresh_rate", hz)
+        control("min_refresh_rate", hz)
+        control("screen_off_timeout", r.timeoutSec.takeIf { it > 0 }?.let { "${it * 1000}" })
+        control("accelerometer_rotation", r.rotate.takeIf { it >= 0 }?.toString())
+        val bright = readSetting(Ns.SYSTEM, "screen_brightness")?.toIntOrNull() ?: 0
+        if (r.brightMax < 0) control("screen_brightness", null)
+        else if (bright > r.brightMax) control("screen_brightness", "${r.brightMax}")
+        edit.apply()
+        if (c.isNotEmpty()) { val cmd = c.joinToString("; "); thread { Root.execBlocking(cmd) } }
 
         // medya sesi (root gerekmez)
         try {
@@ -118,32 +126,44 @@ class AService : AccessibilityService() {
         }
     }
 
-    // ── ses tuşları: uzun bas = sonraki / önceki parça ──
-    private var downAt = 0L
+    // ── ses tuşları: A ses paneli + uzun bas = sonraki / önceki parça ──
+    private val panel by lazy { VolumePanel(this) }
     private var longFired = false
+    private var pendingKey = 0
+    private var taken = false
     private val longPress = Runnable {
         longFired = true
         media(if (pendingKey == KeyEvent.KEYCODE_VOLUME_UP) KeyEvent.KEYCODE_MEDIA_NEXT else KeyEvent.KEYCODE_MEDIA_PREVIOUS)
     }
-    private var pendingKey = 0
+
+    fun showPanel() = main.post { panel.show() }
+
+    private fun step(key: Int, usePanel: Boolean) {
+        val dir = if (key == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        if (usePanel) {
+            val stream = if (am.isMusicActive) AudioManager.STREAM_MUSIC else AudioManager.STREAM_RING
+            runCatching { am.adjustStreamVolume(stream, dir, 0) }
+            panel.show()
+        } else am.adjustSuggestedStreamVolume(dir, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
+    }
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
-        if (!Rules.flag(this, "vol_music")) return false
         val k = e.keyCode
         if (k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN) return false
-        if (Rules.flag(this, "vol_music_only_playing") && !am.isMusicActive) return false
-        when (e.action) {
-            KeyEvent.ACTION_DOWN -> if (e.repeatCount == 0) {
-                downAt = SystemClock.uptimeMillis(); longFired = false; pendingKey = k
-                main.postDelayed(longPress, 450)
-            }
-            KeyEvent.ACTION_UP -> {
-                main.removeCallbacks(longPress)
-                if (!longFired) am.adjustSuggestedStreamVolume(
-                    if (k == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
-                    AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
-            }
+        val on = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
+        // arama sırasında ve ekran kapalıyken sisteme bırak
+        val usePanel = Rules.flag(this, "vp_on") && on && am.mode == AudioManager.MODE_NORMAL
+        val music = Rules.flag(this, "vol_music") && (!Rules.flag(this, "vol_music_only_playing") || am.isMusicActive)
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            if (e.repeatCount == 0) taken = usePanel || music
+            if (!taken) return false
+            if (music) {
+                if (e.repeatCount == 0) { longFired = false; pendingKey = k; main.postDelayed(longPress, 450) }
+            } else step(k, usePanel)
+            return true
         }
+        if (!taken) return false
+        if (music) { main.removeCallbacks(longPress); if (!longFired) step(k, usePanel) }
         return true
     }
 

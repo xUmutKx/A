@@ -1,6 +1,7 @@
 package dev.xumutkx.a
 
 import android.widget.Toast
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -102,6 +103,7 @@ fun NCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     Column(
         modifier
             .fillMaxWidth()
+            .animateContentSize()
             .clip(RoundedCornerShape(22.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp))
@@ -111,7 +113,7 @@ fun NCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Box(
         modifier
@@ -122,7 +124,10 @@ fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier,
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(tr(text), color = if (selected) cs.onPrimary else cs.onSurface, fontFamily = Mono, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) { Icon(icon, null, Modifier.size(16.dp), tint = if (selected) cs.onPrimary else cs.onSurface); Spacer(Modifier.width(6.dp)) }
+            Text(tr(text), color = if (selected) cs.onPrimary else cs.onSurface, fontFamily = Mono, fontSize = 13.sp)
+        }
     }
 }
 
@@ -258,7 +263,7 @@ fun rememberSu(quiet: Boolean = false, onResult: (Res) -> Unit = {}): (String) -
                 val r = Root.exec(cmd)
                 onResult(r)
                 if (!r.ok) Toast.makeText(ctx, tr("Hata: ") + (r.err.ifBlank { r.out }.take(160).ifBlank { "kod ${r.code}" }), Toast.LENGTH_SHORT).show()
-                else if (!quiet) Toast.makeText(ctx, "✓ Uygulandı", Toast.LENGTH_SHORT).show()
+                else if (!quiet) Toast.makeText(ctx, tr("✓ Uygulandı"), Toast.LENGTH_SHORT).show()
             }
             Unit
         }

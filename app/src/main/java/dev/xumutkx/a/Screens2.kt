@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardHide
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +49,7 @@ fun ThemeScreen() {
     var seed by remember { mutableStateOf("D71921") }
     var style by remember { mutableStateOf("TONAL_SPOT") }
     var overlays by remember { mutableStateOf<List<Overlay>>(emptyList()) }
-    var q by remember { mutableStateOf("") }
+    var q by rememberSaveable { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
 
     fun load() = scope.launch {
@@ -71,7 +72,7 @@ fun ThemeScreen() {
 
     val filtered = remember(overlays, q) { overlays.filter { q.isBlank() || it.pkg.contains(q, true) || it.target.contains(q, true) } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("theme"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
             Label(tr("Monet · sistem paleti"))
             NCard {
@@ -98,6 +99,10 @@ fun ThemeScreen() {
                 Text(tr("AOSP/Pixel tabanlı ROM'larda çalışır. One UI için overlay listesinden tema paketlerini aç."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            HexSection()
+            PanelColorsSection()
+            AppIconSection()
+            IconEditorSection()
             Label(tr("Yazı · mod"))
             NCard {
                 val fs = ctx.readSetting(Ns.SYSTEM, "font_scale")?.toFloatOrNull() ?: 1f
@@ -112,7 +117,7 @@ fun ThemeScreen() {
                 }
             }
             Label((if (L.en) "Overlay manager" else "Overlay yöneticisi") + " (${overlays.count { it.enabled }}/${overlays.size})")
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Ara…") }, singleLine = true,
+            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Ara…")) }, singleLine = true,
                 colors = nFieldColors(), textStyle = MonoStyle, shape = RoundedCornerShape(18.dp))
             Spacer(Modifier.height(8.dp))
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NRed, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
@@ -137,14 +142,16 @@ fun ThemeScreen() {
 }
 
 // ───────────────────────── APPS (Home Up) ─────────────────────────
+object AllApps { @Volatile var list: List<AppRow>? = null }
+
 data class AppRow(val label: String, val pkg: String, val system: Boolean, val enabled: Boolean)
 
 @Composable
 fun AppsScreen() {
     val ctx = LocalContext.current
     val su = rememberSu()
-    var apps by remember { mutableStateOf<List<AppRow>?>(null) }
-    var q by remember { mutableStateOf("") }
+    var apps by remember { mutableStateOf(AllApps.list) }
+    var q by rememberSaveable { mutableStateOf("") }
     var showSys by remember { mutableStateOf(false) }
     var onlyFrozen by remember { mutableStateOf(false) }
     var sel by remember { mutableStateOf<AppRow?>(null) }
@@ -156,6 +163,7 @@ fun AppsScreen() {
                 AppRow(it.loadLabel(pm).toString(), it.packageName, (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0, it.enabled)
             }.sortedBy { it.label.lowercase() }
         }
+        AllApps.list = apps
     }
     val list = remember(apps, q, showSys, onlyFrozen) {
         apps.orEmpty().filter {
@@ -166,7 +174,7 @@ fun AppsScreen() {
 
     fun update(pkg: String, en: Boolean) { apps = apps?.map { if (it.pkg == pkg) it.copy(enabled = en) else it } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("apps"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
             HomeUpGestures()
             Label("Uygulamalar")
@@ -190,7 +198,7 @@ fun AppsScreen() {
                     Text(a.label, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (a.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(a.pkg, style = MonoStyle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (!a.enabled) Text("DONDU", fontFamily = Mono, fontSize = 11.sp, color = NRed)
+                if (!a.enabled) Text(tr("DONDU"), fontFamily = Mono, fontSize = 11.sp, color = NRed)
             }
         }
     }

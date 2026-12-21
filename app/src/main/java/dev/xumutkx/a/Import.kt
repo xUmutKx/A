@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,7 +42,7 @@ data class MapRule(val match: Regex, val build: (Pref) -> String?)
 
 val MAP_RULES = listOf(
     MapRule(Regex("(clock|time).*second|second.*clock", RegexOption.IGNORE_CASE)) { p -> b(p)?.let { put(Ns.SECURE, "clock_seconds", it) } },
-    MapRule(Regex("battery.*(percent|percentage)", RegexOption.IGNORE_CASE)) { p -> b(p)?.let { put(Ns.SYSTEM, "status_bar_show_battery_percent", it) } },
+    MapRule(Regex("battery.*(percent|percentage)", RegexOption.IGNORE_CASE)) { p -> b(p)?.let { put(Ns.SYSTEM, "status_bar_show_battery_percent", it) + "; " + put(Ns.SYSTEM, "display_battery_percentage", it) } },
     MapRule(Regex("(network|net).*speed", RegexOption.IGNORE_CASE)) { p -> b(p)?.let { put(Ns.SYSTEM, "show_network_speed", it) } },
     MapRule(Regex("(media_)?vol(ume)?_?step", RegexOption.IGNORE_CASE)) { p ->
         p.value.toIntOrNull()?.takeIf { it in 5..150 }?.let { Root.prop("ro.config.media_vol_steps", "$it") }
@@ -83,11 +85,24 @@ fun parsePrefs(file: String, xml: String): List<Pref> {
     return out
 }
 
+private const val BK = "/data/media/0/A/samsung"
+
+val SAMSUNG_BACKUP get() = Root.global("mkdir -p $BK; " + SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
+    "[ -d /data/data/$p ] && { mkdir -p $BK/$p; cp -rf /data/data/$p/shared_prefs /data/data/$p/databases /data/data/$p/files $BK/$p/ 2>/dev/null; }"
+} + "; true")
+
+val SAMSUNG_RESTORE get() = Root.global(SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
+    "[ -d $BK/$p ] && [ -d /data/data/$p ] && { am force-stop $p; u=\$(stat -c %u /data/data/$p); " +
+        "cp -rf $BK/$p/* /data/data/$p/; chown -R \$u:\$u /data/data/$p; restorecon -R /data/data/$p; }"
+} + "; true")
+
 @Volatile var scanLog = ""
 
+object ImportCache { @Volatile var data: List<AppPrefs>? = null }
+
 /** Root dosyaları stdout'a base64 olarak akıtır; SELinux yüzünden uygulama kopyaları okuyamıyordu. */
-suspend fun scanSamsung(ctx: android.content.Context): List<AppPrefs> {
-    val pkgs = SAMSUNG_PKGS.joinToString(" ") { it.first }
+suspend fun scanSamsung(ctx: android.content.Context, apps: List<Pair<String, String>> = SAMSUNG_PKGS): List<AppPrefs> {
+    val pkgs = apps.joinToString(" ") { it.first }
     val script = (
         "for p in $pkgs; do pm path §p >/dev/null 2>&1 || continue; echo \"@@I §p\"; " +
         "for b in /data/user/0/§p /data/user_de/0/§p; do [ -d §b ] || continue; " +
@@ -95,7 +110,7 @@ suspend fun scanSamsung(ctx: android.content.Context): List<AppPrefs> {
         "find §b/§s -type f -size -3000k 2>/dev/null | while read f; do echo \"@@F §p §f\"; base64 -w0 \"§f\" 2>/dev/null; echo; done; " +
         "done; done; done; true"
     ).replace('§', '$')
-    val res = Root.exec(script)
+    val res = Root.exec(Root.global(script))
     scanLog = if (res.err.isNotBlank()) res.err.take(300) else ""
     if (res.out.isBlank() && !res.ok) scanLog = "root: " + res.err.ifBlank { "su yanıt vermedi" }
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -149,7 +164,7 @@ suspend fun scanSamsung(ctx: android.content.Context): List<AppPrefs> {
             runCatching { prefs.getOrPut(pkg) { mutableListOf() } += parseDb(f) }
         }
         tmp.deleteRecursively()
-        SAMSUNG_PKGS.map { (pkg, name) -> AppPrefs(pkg, name, pkg in inst, prefs[pkg].orEmpty(), fileCount[pkg] ?: 0) }
+        apps.map { (pkg, name) -> AppPrefs(pkg, name, pkg in inst, prefs[pkg].orEmpty(), fileCount[pkg] ?: 0) }
     }
 }
 
@@ -221,19 +236,47 @@ fun ImportScreen() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val su = rememberSu()
     val scope = rememberCoroutineScope()
-    var data by remember { mutableStateOf<List<AppPrefs>?>(null) }
+    var data by remember { mutableStateOf(ImportCache.data) }
     var busy by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf("") }
+    var q by remember { mutableStateOf("") }
+    var onlyOn by remember { mutableStateOf(false) }
+    var uix by remember { mutableStateOf<List<UixItem>?>(null) }
+    var uixMsg by remember { mutableStateOf("") }
+    var popup by remember { mutableStateOf(false) }
 
-    fun scan() = scope.launch { busy = true; data = scanSamsung(ctx); report = scanLog; busy = false }
+    fun scan() = scope.launch { busy = true; data = runCatching { scanSamsung(ctx) }.onFailure { scanLog = "${it.javaClass.simpleName}: ${it.message}" }.getOrNull(); ImportCache.data = data; report = scanLog; busy = false }
 
     val mapped = remember(data) {
         data.orEmpty().flatMap { a -> a.prefs.mapNotNull { p -> MAP_RULES.firstOrNull { it.match.containsMatchIn(p.key) }?.build?.invoke(p)?.let { a.name to (p to it) } } }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("import"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
+            HiddenNow()
+            Label("OneUIX → A")
+            NCard {
+                Hint("OneUIX'te açık olan ayarları okur ve A'da aynılarını açar.")
+                NButton("OneUIX'te açık olanları göster", Modifier.fillMaxWidth()) {
+                    scope.launch {
+                        uix = readOneUix()?.let { runCatching { parseOneUix(it) }.getOrNull() }
+                        uixMsg = if (uix == null) tr("OneUIX ayar dosyası bulunamadı. OneUIX yüklü mü, root izni var mı?") else ""
+                        popup = uix != null
+                    }
+                }
+                if (uixMsg.isNotBlank()) Text(uixMsg, style = MonoStyle, color = NRed)
+            }
+            val found = uix
+            if (popup && found != null) OneUixDialog(found, onDismiss = { popup = false }) {
+                popup = false
+                scope.launch {
+                    applyOneUix(ctx.hookPrefs(), found)
+                    val off = turnOffInOneUix(found.mapNotNull { it.key }.toSet())
+                    uixMsg = if (off > 0) tr("Aktarıldı ve OneUIX'te kapatıldı. One UI'ı yenile.") + " ($off)"
+                    else tr("Aktarıldı. Çakışmaması için LSPosed'da OneUIX'i kapat, sonra yeniden başlat.")
+                }
+            }
             Label(tr("Samsung → A"))
             NCard {
                 Text(tr("Good Lock modüllerinin kayıtlı ayarlarını root ile okur: hangi seçenek açık, hangisi kapalı. Yedekler, A'da karşılığı olanları otomatik uygular."),
@@ -243,9 +286,7 @@ fun ImportScreen() {
                 if (data != null) {
                     Spacer(Modifier.height(8.dp))
                     NOutlined(tr("Hepsini yedekle → /sdcard/A/samsung"), Modifier.fillMaxWidth()) {
-                        su("mkdir -p /sdcard/A/samsung; " + SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
-                            "[ -d /data/data/$p ] && { mkdir -p /sdcard/A/samsung/$p; cp -rf /data/data/$p/shared_prefs /data/data/$p/databases /data/data/$p/files /sdcard/A/samsung/$p/ 2>/dev/null; }"
-                        } + "; true")
+                        su(SAMSUNG_BACKUP)
                     }
                     Spacer(Modifier.height(6.dp))
                     NButton((if (L.en) "Apply to A" else "A'ya aktar") + " (${mapped.size})", Modifier.fillMaxWidth()) {
@@ -256,11 +297,13 @@ fun ImportScreen() {
                     }
                     Spacer(Modifier.height(6.dp))
                     NOutlined("Yedeği Samsung uygulamasına geri yükle", Modifier.fillMaxWidth()) {
-                        su(SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
-                            "[ -d /sdcard/A/samsung/$p ] && [ -d /data/data/$p ] && { am force-stop $p; u=\$(stat -c %u /data/data/$p); " +
-                                "cp -rf /sdcard/A/samsung/$p/* /data/data/$p/; chown -R \$u:\$u /data/data/$p; restorecon -R /data/data/$p; }"
-                        } + "; true")
+                        su(SAMSUNG_RESTORE)
                     }
+                }
+                if (data != null) {
+                    OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 8.dp), placeholder = { Text(tr("Ayarlarda ara…")) }, singleLine = true, colors = nFieldColors())
+                    Spacer(Modifier.height(8.dp))
+                    Pill("Açık olanlar", onlyOn) { onlyOn = !onlyOn }
                 }
                 if (report.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
@@ -286,7 +329,7 @@ fun ImportScreen() {
                     Text(if (open == a.pkg) "−" else "+", fontFamily = Mono, fontSize = 20.sp)
                 }
             }
-            if (open == a.pkg) items(a.prefs, key = { a.pkg + it.file + it.key }) { p ->
+            if (open == a.pkg) items(a.prefs.filter { (q.isBlank() || it.key.contains(q, true)) && (!onlyOn || it.value == "true" || it.value == "1") }) { p ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(p.key, style = MonoStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -300,6 +343,64 @@ fun ImportScreen() {
                     Text(v, fontFamily = Mono, fontSize = 12.sp, color = if (v == tr("AÇIK")) NRed else MaterialTheme.colorScheme.onSurface)
                 }
             }
+        }
+    }
+}
+
+/** OneUIX'te açık olanlar: gruplu, simgeli açılır pencere. */
+@Composable
+fun OneUixDialog(list: List<UixItem>, onDismiss: () -> Unit, onApply: () -> Unit) {
+    val groups = remember(list) {
+        val known = HOOK_GROUPS.map { (g, hooks) -> g to list.mapNotNull { i -> hooks.firstOrNull { it.key == i.key }?.let { i to it.icon } } }
+        val rest = list.filter { i -> known.none { g -> g.second.any { it.first === i } } }.map { it to iconFor(it.key ?: "notification") }
+        (known + ("Diğer" to rest)).filter { it.second.isNotEmpty() }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("OneUIX · ${list.size}", fontFamily = Mono) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                if (list.isEmpty()) item { Hint("Açık ayar yok.") }
+                groups.forEach { (g, rows) ->
+                    item { Label(g) }
+                    items(rows) { (i, icon) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(icon, 32, androidx.compose.ui.graphics.Color.White, NRed)
+                            Spacer(Modifier.width(10.dp))
+                            Text(tr(i.title), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                if (list.any { it.key == null }) item { Hint("Toplu gruplama kapatma aktarılmaz: “Bildirim grupları” modülünden uygulama uygulama seç.") }
+            }
+        },
+        confirmButton = { if (list.any { it.key != null }) TextButton(onApply) { Text(tr("AKTAR + ONEUIX'TE KAPAT"), color = NRed, fontFamily = Mono) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("KAPAT"), color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } },
+    )
+}
+
+/** Telefonda şu an gizli olanlar; Samsung dosyalarından değil, doğrudan sistem ayarından okunur. */
+@Composable
+fun HiddenNow() {
+    var icons by remember { mutableStateOf<List<String>?>(null) }
+    var bars by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        fun clean(s: String) = s.takeIf { it != "null" }.orEmpty()
+        icons = clean(Root.exec("settings get secure icon_blacklist").out).split(',').filter { it.isNotBlank() }
+        bars = clean(Root.exec("settings get global policy_control").out)
+    }
+    Label("Şu an gizli olanlar")
+    NCard {
+        val l = icons
+        if (l == null) Hint("Kontrol ediliyor…")
+        else {
+            if (l.isEmpty() && bars.isBlank()) Hint("Gizlenmiş durum çubuğu ikonu yok.")
+            PillRow {
+                l.forEach { s -> Pill(SB_ICONS.firstOrNull { it.first == s }?.second ?: s, icon = iconFor(s)) {} }
+                if (bars.isNotBlank()) Pill("Gezinme / durum çubuğu", icon = Icons.Rounded.Fullscreen) {}
+            }
+            if (l.isNotEmpty()) Hint("Değiştirmek için QuickStar → Simple Indicator.")
         }
     }
 }

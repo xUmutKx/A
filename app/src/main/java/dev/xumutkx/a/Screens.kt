@@ -28,6 +28,7 @@ private fun f2(v: Float) = "%.2f".format(Locale.US, v)
 fun DisplayScreen() {
     val ctx = LocalContext.current
     val su = rememberSu()
+    val risky = rememberRisky()
     val modes = remember {
         val d = if (Build.VERSION.SDK_INT >= 30) ctx.display else null
         d?.supportedModes?.map { it.refreshRate.roundToInt() }?.distinct()?.sorted() ?: listOf(60, 90, 120)
@@ -98,7 +99,7 @@ fun DisplayScreen() {
             Spacer(Modifier.height(8.dp))
             PillRow {
                 listOf(1f to tr("Tam"), 0.75f to "%75", 2f / 3 to "%66", 0.5f to "%50").forEach { (k, l) ->
-                    Pill(l) { su(if (k == 1f) "wm size reset" else "wm size ${(pw * k).roundToInt()}x${(ph * k).roundToInt()}") }
+                    Pill(l) { if (k == 1f) su("wm size reset") else risky("wm size ${(pw * k).roundToInt()}x${(ph * k).roundToInt()}", "wm size reset") }
                 }
             }
         }
@@ -108,13 +109,13 @@ fun DisplayScreen() {
             NumField(tr("Yükseklik"), h, Modifier.weight(1f)) { h = it }
         }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NButton(tr("Uygula"), Modifier.weight(1f)) { if (w.isNotBlank() && h.isNotBlank()) su("wm size ${w}x$h") }
+            NButton(tr("Uygula"), Modifier.weight(1f)) { if (w.isNotBlank() && h.isNotBlank()) risky("wm size ${w}x$h", "wm size reset") }
             NOutlined(tr("Sıfırla"), Modifier.weight(1f)) { su("wm size reset") }
         }
         Spacer(Modifier.height(12.dp))
         NumField("DPI", dpi, Modifier.fillMaxWidth()) { dpi = it }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NButton(tr("Uygula"), Modifier.weight(1f)) { if (dpi.isNotBlank()) su("wm density $dpi") }
+            NButton(tr("Uygula"), Modifier.weight(1f)) { if (dpi.isNotBlank()) risky("wm density $dpi", "wm density reset") }
             NOutlined(tr("Sıfırla"), Modifier.weight(1f)) { su("wm density reset") }
         }
     }
@@ -142,7 +143,7 @@ fun DisplayScreen() {
 
 @Composable
 fun NumField(label: String, v: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
-    OutlinedTextField(v, { s -> onChange(s.filter { it.isDigit() }) }, modifier, label = { Text(label) }, singleLine = true,
+    OutlinedTextField(v, { s -> onChange(s.filter { it.isDigit() }) }, modifier, label = { Text(tr(label)) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = nFieldColors(), textStyle = MonoStyle)
 }
 
@@ -187,6 +188,9 @@ fun SoundScreen() {
             NOutlined(tr("Açılışta uygula"), Modifier.weight(1f)) {
                 if (steps.isNotBlank()) su("mkdir -p /data/adb/service.d && printf '#!/system/bin/sh\\nresetprop ro.config.media_vol_steps $steps\\n' > /data/adb/service.d/a_volsteps.sh && chmod 755 /data/adb/service.d/a_volsteps.sh")
             }
+        }
+        NOutlined("Varsayılan ses adımına dön", Modifier.fillMaxWidth()) {
+            steps = ""; su("rm -f /data/adb/service.d/a_volsteps.sh; command -v resetprop >/dev/null 2>&1 && resetprop --delete ro.config.media_vol_steps; true")
         }
     }
 
@@ -272,6 +276,10 @@ fun CameraScreen() {
     Label("Camera2 / HAL3")
     NCard {
         Hint(tr("GCam vb. için HAL3 bayraklarını açar (cihaza göre etkisi değişir)."))
+        NOutlined("HAL3 kapat", Modifier.fillMaxWidth()) {
+            su(listOf("persist.camera.HAL3.enabled", "persist.vendor.camera.HAL3.enabled", "persist.camera.eis.enable").joinToString("; ") { Root.prop(it, "0") })
+        }
+        Spacer(Modifier.height(6.dp))
         NButton(tr("HAL3 aç"), Modifier.fillMaxWidth()) {
             su(listOf("persist.camera.HAL3.enabled", "persist.vendor.camera.HAL3.enabled", "persist.camera.eis.enable").joinToString("; ") { Root.prop(it, "1") })
         }
@@ -327,7 +335,7 @@ fun QuickScreen() {
     Label(tr("Simple Indicator"))
     NCard {
         Hint(tr("Seçili ikonlar durum çubuğundan gizlenir."))
-        PillRow { SB_ICONS.forEach { (k, n) -> Pill(n, k in hidden) { if (k in hidden) hidden.remove(k) else hidden.add(k) } } }
+        PillRow { SB_ICONS.forEach { (k, n) -> Pill(n, k in hidden, icon = iconFor(k)) { if (k in hidden) hidden.remove(k) else hidden.add(k) } } }
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NButton(tr("Uygula"), Modifier.weight(1f)) {
                 su(if (hidden.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", hidden.joinToString(",")))
@@ -338,7 +346,16 @@ fun QuickScreen() {
     Label(tr("Saat · Pil"))
     NCard {
         SettingSwitch(tr("Saniyeyi göster"), Ns.SECURE, "clock_seconds", icon = Icons.Rounded.Timer)
-        SettingSwitch(tr("Pil yüzdesi"), Ns.SYSTEM, "status_bar_show_battery_percent", icon = Icons.Rounded.BatteryFull)
+        var iconOnly by remember {
+            mutableStateOf((ctx.readSetting(Ns.SYSTEM, "display_battery_percentage") ?: ctx.readSetting(Ns.SYSTEM, "status_bar_show_battery_percent")) != "1")
+        }
+        SwitchRow("Yalnızca pil simgesi", null, iconOnly, Icons.Rounded.BatteryFull) {
+            iconOnly = it
+            val v = if (it) "0" else "1"
+            su(put(Ns.SYSTEM, "status_bar_show_battery_percent", v) + "; " + put(Ns.SYSTEM, "display_battery_percentage", v))
+        }
+        val prefs = remember { ctx.hookPrefs() }
+        HOOK_GROUPS.flatMap { it.second }.firstOrNull { it.key == "sui_batt_nobolt" }?.let { HookRow(it, prefs) }
         SettingSwitch(tr("Ağ hızı (Samsung)"), Ns.SYSTEM, "show_network_speed", icon = Icons.Rounded.Speed)
         SettingSwitch(tr("Bildirim ikonları (Samsung)"), Ns.SYSTEM, "status_bar_show_notification_icon", icon = Icons.Rounded.Notifications)
     }
@@ -396,7 +413,6 @@ val ACTIONS = listOf(
 fun RegiScreen() {
     val ctx = LocalContext.current
     val su = rememberSu()
-    var ask by remember { mutableStateOf<Act?>(null) }
 
     Label("Back‑Tap")
     NCard {
@@ -420,8 +436,6 @@ fun RegiScreen() {
 
     SideKeySection()
 
-    Label(tr("Güç menüsü"))
-    NCard { ACTIONS.filter { it.danger }.forEach { a -> SettingRow(a.name, null, Icons.Rounded.PowerSettingsNew, onClick = { ask = a }) } }
     Label(tr("Aksiyonlar"))
     NCard { PillRow { ACTIONS.filter { !it.danger }.forEach { a -> Pill(a.name) { su(a.cmd) } } } }
 
@@ -434,7 +448,6 @@ fun RegiScreen() {
         SettingSwitch(tr("Ters çevirince sessize al"), Ns.SYSTEM, "flip_to_mute_enabled", icon = Icons.AutoMirrored.Rounded.VolumeOff)
         SettingSwitch(tr("Güç tuşu aramayı bitirsin"), Ns.SECURE, "incall_power_button_behavior", on = "2", off = "1", icon = Icons.Rounded.CallEnd)
     }
-    ask?.let { a -> Confirm(a.name, tr("Bu işlem cihazı etkiler. Devam?"), onYes = { su(a.cmd) }, onDismiss = { ask = null }) }
 }
 
 // ───────────────────────── BATTERY ─────────────────────────

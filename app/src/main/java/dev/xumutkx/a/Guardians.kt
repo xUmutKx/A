@@ -106,7 +106,7 @@ fun MemorySection() {
                 Triple("Aggressive", "Ön plandaki uygulamayı hızlandır", "Bellek düzenli temizlenir, ağır uygulamalar için yer açılır."),
             ).filter { it.first == "Default" || supported.isBlank() || supported.contains(it.first) }.forEach { (m, t, d) ->
                 SwitchRow(tr(t), tr(d), mode == m, Icons.Rounded.Memory) {
-                    if (it) { mode = m; scope.launch { Root.exec("content update --uri $CHIMERA --bind MODE:s:$m"); load() } }
+                    val next = if (it) m else "Default"; mode = next; scope.launch { Root.exec("content update --uri $CHIMERA --bind MODE:s:$next"); load() }
                 }
             }
         }
@@ -140,6 +140,7 @@ val MULTISTAR_BOOLS = listOf(
 fun MultiNavSection() {
     val ctx = LocalContext.current
     val su = rememberSu()
+    val risky = rememberRisky()
     Label("MultiStar")
     NCard {
         SettingSwitch("Tüm uygulamalarda çoklu pencere", Ns.GLOBAL, "force_resizable_activities", icon = Icons.Rounded.VerticalSplit)
@@ -154,7 +155,11 @@ fun MultiNavSection() {
             SwitchRow(tr(t), k, v, Icons.Rounded.Dashboard) {
                 v = it; settings.put(k, it)
                 val root = (json ?: JSONObject().put("version", 1)).put("settings", settings)
-                su(put(Ns.SECURE, "multistar_setting_json_repository", root.toString().replace("'", "")))
+                val cmd = put(Ns.SECURE, "multistar_setting_json_repository", root.toString().replace("'", ""))
+                if (it && k in setOf("autoHideStatusBar", "autoHideNavigationBar", "forceImmersiveMode")) {
+                    val old = JSONObject(root.toString()).apply { getJSONObject("settings").put(k, false) }
+                    risky(cmd, put(Ns.SECURE, "multistar_setting_json_repository", old.toString().replace("'", "")))
+                } else su(cmd)
             }
         }
     }
@@ -163,9 +168,13 @@ fun MultiNavSection() {
         var immersive by remember { mutableStateOf(ctx.readSetting(Ns.GLOBAL, "policy_control") ?: "") }
         listOf("" to "Normal", "immersive.navigation=*" to "Gezinme çubuğunu gizle", "immersive.status=*" to "Durum çubuğunu gizle", "immersive.full=*" to "Tam ekran").forEach { (v, t) ->
             SwitchRow(tr(t), null, immersive == v, Icons.Rounded.Fullscreen) {
-                if (it) { immersive = v; su(if (v.isEmpty()) del(Ns.GLOBAL, "policy_control") else put(Ns.GLOBAL, "policy_control", v)) }
+                val next = if (it) v else ""
+                immersive = next
+                if (next.isEmpty()) su(del(Ns.GLOBAL, "policy_control"))
+                else risky(put(Ns.GLOBAL, "policy_control", next), del(Ns.GLOBAL, "policy_control"))
             }
         }
+        NOutlined("Gezinme ve durum çubuğunu geri getir", Modifier.fillMaxWidth()) { immersive = ""; su(PANIC_CMD) }
         SettingSwitch("Gezinme tuş sırası: geri sağda", Ns.SECURE, "navigationbar_key_order", on = "1", off = "0", icon = Icons.Rounded.SwapHoriz)
     }
 }

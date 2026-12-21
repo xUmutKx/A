@@ -33,7 +33,7 @@ val SAMSUNG_PKGS = listOf(
 )
 
 data class Pref(val file: String, val key: String, val type: String, val value: String)
-data class AppPrefs(val pkg: String, val name: String, val installed: Boolean, val prefs: List<Pref>)
+data class AppPrefs(val pkg: String, val name: String, val installed: Boolean, val prefs: List<Pref>, val files: Int = 0)
 
 /** Samsung anahtar adı → A'daki karşılığı (anahtar adında geçen kelimeye göre eşleşir). */
 data class MapRule(val match: Regex, val build: (Pref) -> String?)
@@ -83,31 +83,73 @@ fun parsePrefs(file: String, xml: String): List<Pref> {
     return out
 }
 
+@Volatile var scanLog = ""
+
+/** Root dosyaları stdout'a base64 olarak akıtır; SELinux yüzünden uygulama kopyaları okuyamıyordu. */
 suspend fun scanSamsung(ctx: android.content.Context): List<AppPrefs> {
-    val dir = java.io.File(ctx.cacheDir, "sg")
     val pkgs = SAMSUNG_PKGS.joinToString(" ") { it.first }
-    val inst = Root.exec(
-        "D=${dir.absolutePath}; U=\$(stat -c %u ${ctx.applicationInfo.dataDir}); rm -rf \$D; mkdir -p \$D; " +
-            "for p in $pkgs; do pm path \$p >/dev/null 2>&1 && echo \"@@I \$p\"; " +
-            "for b in /data/data/\$p /data/user_de/0/\$p; do [ -d \$b ] || continue; t=\$D/\$p/\$(basename \$(dirname \$b)); mkdir -p \$t; " +
-            "for s in shared_prefs databases files no_backup; do [ -d \$b/\$s ] && cp -r \$b/\$s \$t/ 2>/dev/null; done; done; done; " +
-            "chown -R \$U:\$U \$D; chmod -R 770 \$D; restorecon -R \$D 2>/dev/null; true"
-    ).out.lineSequence().filter { it.startsWith("@@I ") }.map { it.substring(4).trim() }.toSet()
+    val script = (
+        "for p in $pkgs; do pm path §p >/dev/null 2>&1 || continue; echo \"@@I §p\"; " +
+        "for b in /data/user/0/§p /data/user_de/0/§p; do [ -d §b ] || continue; " +
+        "for s in shared_prefs databases files no_backup; do [ -d §b/§s ] || continue; " +
+        "find §b/§s -type f -size -3000k 2>/dev/null | while read f; do echo \"@@F §p §f\"; base64 -w0 \"§f\" 2>/dev/null; echo; done; " +
+        "done; done; done; true"
+    ).replace('§', '$')
+    val res = Root.exec(script)
+    scanLog = if (res.err.isNotBlank()) res.err.take(300) else ""
+    if (res.out.isBlank() && !res.ok) scanLog = "root: " + res.err.ifBlank { "su yanıt vermedi" }
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        SAMSUNG_PKGS.map { (pkg, name) ->
-            val prefs = mutableListOf<Pref>()
-            java.io.File(dir, pkg).walkTopDown().filter { it.isFile && it.length() < 4_000_000 }.forEach { f ->
-                runCatching {
-                    when {
-                        f.parentFile?.name == "shared_prefs" && f.name.endsWith(".xml") -> prefs += parsePrefs(f.name, f.readText())
-                        f.name.endsWith(".preferences_pb") -> prefs += parseDataStore(f.name, f.readBytes())
-                        f.name.endsWith(".db") || (f.parentFile?.name == "databases" && !f.name.contains("-")) -> prefs += parseDb(f)
-                        f.name.endsWith(".json") -> prefs += Pref(f.name, f.name, "json", f.readText().take(400))
+        val inst = mutableSetOf<String>()
+        val prefs = HashMap<String, MutableList<Pref>>()
+        val seen = HashSet<String>()
+        val fileCount = HashMap<String, Int>()
+        val tmp = java.io.File(ctx.cacheDir, "sg").also { it.deleteRecursively(); it.mkdirs() }
+        var cur: Triple<String, String, String>? = null
+        for (line in res.out.lineSequence()) {
+            when {
+                line.startsWith("@@I ") -> inst += line.substring(4).trim()
+                line.startsWith("@@F ") -> {
+                    val parts = line.substring(4).split(' ', limit = 2)
+                    val pkg = parts[0]; val path = parts.getOrElse(1) { "" }
+                    val rel = path.substringAfter("/$pkg/")
+                    val kind = if ("/user_de/" in path) "de" else "ce"
+                    cur = Triple(pkg, kind, rel)
+                }
+                cur != null -> {
+                    val (pkg, kind, rel) = cur; cur = null
+                    if (!seen.add("$pkg|$kind|$rel")) continue
+                    fileCount[pkg] = (fileCount[pkg] ?: 0) + 1
+                    runCatching {
+                        val bytes = android.util.Base64.decode(line.trim(), android.util.Base64.DEFAULT)
+                        val name = rel.substringAfterLast('/')
+                        val list = prefs.getOrPut(pkg) { mutableListOf() }
+                        val isDb = rel.startsWith("databases/") && bytes.size > 16 && String(bytes, 0, 15, Charsets.ISO_8859_1) == "SQLite format 3"
+                        when {
+                            rel.startsWith("shared_prefs/") && name.endsWith(".xml") -> list += parsePrefs(name, String(bytes))
+                            name.endsWith(".preferences_pb") -> list += parseDataStore(name, bytes)
+                            isDb -> {
+                                val d = java.io.File(tmp, "$pkg/$kind").also { it.mkdirs() }
+                                val stem = name
+                                java.io.File(d, stem).writeBytes(bytes)
+                                // WAL varsa yanına yaz (bu dosyalar sonra gelebilir; aşağıda tekrar denenir)
+                            }
+                            name.endsWith("-wal") || name.endsWith("-shm") -> {
+                                val d = java.io.File(tmp, "$pkg/$kind").also { it.mkdirs() }
+                                java.io.File(d, name).writeBytes(bytes)
+                            }
+                            name.endsWith(".json") -> list += Pref(name, name, "json", String(bytes).take(400))
+                        }
                     }
                 }
             }
-            AppPrefs(pkg, name, pkg in inst, prefs)
         }
+        // DB'leri tüm WAL dosyaları yazıldıktan sonra aç
+        tmp.walkTopDown().filter { it.isFile && !it.name.endsWith("-wal") && !it.name.endsWith("-shm") }.forEach { f ->
+            val pkg = f.relativeTo(tmp).path.substringBefore('/')
+            runCatching { prefs.getOrPut(pkg) { mutableListOf() } += parseDb(f) }
+        }
+        tmp.deleteRecursively()
+        SAMSUNG_PKGS.map { (pkg, name) -> AppPrefs(pkg, name, pkg in inst, prefs[pkg].orEmpty(), fileCount[pkg] ?: 0) }
     }
 }
 
@@ -153,7 +195,7 @@ fun parseDataStore(file: String, b: ByteArray): List<Pref> {
 /** SQLite: anahtar/değer tabloları satır satır, diğerleri özet olarak. */
 fun parseDb(f: java.io.File): List<Pref> {
     val out = mutableListOf<Pref>()
-    val db = android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
+    val db = android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)
     db.use {
         val tables = mutableListOf<String>()
         it.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { c -> while (c.moveToNext()) tables += c.getString(0) }
@@ -184,7 +226,7 @@ fun ImportScreen() {
     var open by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf("") }
 
-    fun scan() = scope.launch { busy = true; data = scanSamsung(ctx); busy = false }
+    fun scan() = scope.launch { busy = true; data = scanSamsung(ctx); report = scanLog; busy = false }
 
     val mapped = remember(data) {
         data.orEmpty().flatMap { a -> a.prefs.mapNotNull { p -> MAP_RULES.firstOrNull { it.match.containsMatchIn(p.key) }?.build?.invoke(p)?.let { a.name to (p to it) } } }
@@ -238,7 +280,7 @@ fun ImportScreen() {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(a.name, fontFamily = Mono)
-                        Text(if (!a.installed) tr("yüklü değil") else (if (L.en) "${a.prefs.size} entries · $on on · $off off" else "${a.prefs.size} kayıt · $on açık · $off kapalı"),
+                        Text(if (!a.installed) tr("yüklü değil") else (if (L.en) "${a.prefs.size} entries · $on on · $off off · ${a.files} files" else "${a.prefs.size} kayıt · $on açık · $off kapalı · ${a.files} dosya"),
                             fontSize = 11.sp, color = if (a.installed) MaterialTheme.colorScheme.onSurfaceVariant else NRed)
                     }
                     Text(if (open == a.pkg) "−" else "+", fontFamily = Mono, fontSize = 20.sp)

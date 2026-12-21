@@ -1,1 +1,1 @@
-
+-keep class dev.xumutkx.a.RootMain { public static void main(java.lang.String[]); }

@@ -66,7 +66,11 @@ fun ATheme(dark: Boolean, content: @Composable () -> Unit) {
         titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
         labelSmall = base.labelSmall.copy(fontFamily = Mono, letterSpacing = 1.5.sp),
     )
-    MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, typography = typo, content = content)
+    val scheme = if (dark) DarkScheme else LightScheme
+    MaterialTheme(colorScheme = scheme, typography = typo) {
+        // Surface olmadan çizilen Text/Icon'lar siyah kalmasın
+        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+    }
 }
 
 /** Nothing tarzı nokta matrisi arka plan. */

@@ -83,23 +83,100 @@ fun parsePrefs(file: String, xml: String): List<Pref> {
     return out
 }
 
-suspend fun scanSamsung(): List<AppPrefs> = SAMSUNG_PKGS.map { (pkg, name) ->
-    val r = Root.exec(
-        "pm path $pkg >/dev/null 2>&1 && echo @@INSTALLED; " +
-            "for f in /data/data/$pkg/shared_prefs/*.xml /data/user_de/0/$pkg/shared_prefs/*.xml; do " +
-            "[ -f \"\$f\" ] && { echo \"@@FILE \$f\"; cat \"\$f\"; echo; }; done"
-    )
-    val installed = r.out.contains("@@INSTALLED")
-    val prefs = mutableListOf<Pref>()
-    r.out.split("@@FILE ").drop(1).forEach { chunk ->
-        val path = chunk.substringBefore('\n').trim()
-        prefs += parsePrefs(path.substringAfterLast('/'), chunk.substringAfter('\n'))
+suspend fun scanSamsung(ctx: android.content.Context): List<AppPrefs> {
+    val dir = java.io.File(ctx.cacheDir, "sg")
+    val pkgs = SAMSUNG_PKGS.joinToString(" ") { it.first }
+    val inst = Root.exec(
+        "D=${dir.absolutePath}; U=\$(stat -c %u ${ctx.applicationInfo.dataDir}); rm -rf \$D; mkdir -p \$D; " +
+            "for p in $pkgs; do pm path \$p >/dev/null 2>&1 && echo \"@@I \$p\"; " +
+            "for b in /data/data/\$p /data/user_de/0/\$p; do [ -d \$b ] || continue; t=\$D/\$p/\$(basename \$(dirname \$b)); mkdir -p \$t; " +
+            "for s in shared_prefs databases files no_backup; do [ -d \$b/\$s ] && cp -r \$b/\$s \$t/ 2>/dev/null; done; done; done; " +
+            "chown -R \$U:\$U \$D; chmod -R 770 \$D; restorecon -R \$D 2>/dev/null; true"
+    ).out.lineSequence().filter { it.startsWith("@@I ") }.map { it.substring(4).trim() }.toSet()
+    return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        SAMSUNG_PKGS.map { (pkg, name) ->
+            val prefs = mutableListOf<Pref>()
+            java.io.File(dir, pkg).walkTopDown().filter { it.isFile && it.length() < 4_000_000 }.forEach { f ->
+                runCatching {
+                    when {
+                        f.parentFile?.name == "shared_prefs" && f.name.endsWith(".xml") -> prefs += parsePrefs(f.name, f.readText())
+                        f.name.endsWith(".preferences_pb") -> prefs += parseDataStore(f.name, f.readBytes())
+                        f.name.endsWith(".db") || (f.parentFile?.name == "databases" && !f.name.contains("-")) -> prefs += parseDb(f)
+                        f.name.endsWith(".json") -> prefs += Pref(f.name, f.name, "json", f.readText().take(400))
+                    }
+                }
+            }
+            AppPrefs(pkg, name, pkg in inst, prefs)
+        }
     }
-    AppPrefs(pkg, name, installed, prefs)
+}
+
+/** androidx DataStore Preferences (protobuf) okuyucu. */
+fun parseDataStore(file: String, b: ByteArray): List<Pref> {
+    val out = mutableListOf<Pref>()
+    var i = 0
+    fun varint(): Long { var r = 0L; var sh = 0; while (true) { val x = b[i++].toInt() and 0xff; r = r or ((x and 0x7f).toLong() shl sh); if (x < 0x80) return r; sh += 7 } }
+    while (i < b.size) {
+        val tag = varint().toInt()
+        if (tag shr 3 != 1 || tag and 7 != 2) break
+        val end = i + varint().toInt()
+        var key = ""; var type = "?"; var value = ""
+        while (i < end) {
+            val t = varint().toInt()
+            when {
+                t shr 3 == 1 -> { val n = varint().toInt(); key = String(b, i, n); i += n }
+                t shr 3 == 2 -> {
+                    val vEnd = i + varint().toInt()
+                    if (i < vEnd) {
+                        val vt = varint().toInt()
+                        when (vt shr 3) {
+                            1 -> { type = "boolean"; value = (varint() != 0L).toString() }
+                            2 -> { type = "float"; value = java.nio.ByteBuffer.wrap(b, i, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).float.toString(); i += 4 }
+                            3 -> { type = "int"; value = varint().toInt().toString() }
+                            4 -> { type = "long"; value = varint().toString() }
+                            5 -> { type = "string"; val n = varint().toInt(); value = String(b, i, n); i += n }
+                            7 -> { type = "double"; value = java.nio.ByteBuffer.wrap(b, i, 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).double.toString(); i += 8 }
+                            else -> { type = "set"; value = "…" }
+                        }
+                    }
+                    i = vEnd
+                }
+                else -> { i = end }
+            }
+        }
+        i = end
+        if (key.isNotEmpty()) out += Pref(file, key, type, value)
+    }
+    return out
+}
+
+/** SQLite: anahtar/değer tabloları satır satır, diğerleri özet olarak. */
+fun parseDb(f: java.io.File): List<Pref> {
+    val out = mutableListOf<Pref>()
+    val db = android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
+    db.use {
+        val tables = mutableListOf<String>()
+        it.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { c -> while (c.moveToNext()) tables += c.getString(0) }
+        tables.filter { t -> t !in setOf("android_metadata", "sqlite_sequence", "room_master_table") }.forEach { t ->
+            it.rawQuery("SELECT * FROM `$t` LIMIT 300", null).use { c ->
+                val cols = c.columnNames.map { n -> n.lowercase() }
+                val k = cols.indexOfFirst { n -> n in setOf("key", "name", "setting", "package_name", "pkg", "title") }
+                val v = cols.indexOfFirst { n -> n in setOf("value", "val", "enabled", "state", "data", "mode") }
+                var row = 0
+                while (c.moveToNext()) {
+                    if (k >= 0 && v >= 0) out += Pref("${f.name}/$t", runCatching { c.getString(k) }.getOrNull() ?: "#$row", "db", runCatching { c.getString(v) }.getOrNull() ?: "")
+                    else out += Pref("${f.name}/$t", "#$row", "db", (0 until c.columnCount).joinToString(" · ") { ci -> "${c.columnNames[ci]}=" + (runCatching { c.getString(ci) }.getOrNull() ?: "∅").take(40) })
+                    row++
+                }
+            }
+        }
+    }
+    return out
 }
 
 @Composable
 fun ImportScreen() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val su = rememberSu()
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<List<AppPrefs>?>(null) }
@@ -107,7 +184,7 @@ fun ImportScreen() {
     var open by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf("") }
 
-    fun scan() = scope.launch { busy = true; data = scanSamsung(); busy = false }
+    fun scan() = scope.launch { busy = true; data = scanSamsung(ctx); busy = false }
 
     val mapped = remember(data) {
         data.orEmpty().flatMap { a -> a.prefs.mapNotNull { p -> MAP_RULES.firstOrNull { it.match.containsMatchIn(p.key) }?.build?.invoke(p)?.let { a.name to (p to it) } } }

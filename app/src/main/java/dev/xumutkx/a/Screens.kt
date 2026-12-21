@@ -69,6 +69,11 @@ fun DisplayScreen() {
     Label(tr("Parlaklık"))
     NCard {
         SettingSwitch(tr("Uyarlanabilir parlaklık"), Ns.SYSTEM, "screen_brightness_mode", icon = Icons.Rounded.BrightnessAuto)
+        Text(tr("Parlaklık değişim hızı (Samsung)"), style = MaterialTheme.typography.bodyLarge)
+        var spd by remember { mutableStateOf(ctx.readSetting(Ns.GLOBAL, "darkening_rate_ratio") ?: "1") }
+        Spacer(Modifier.height(6.dp))
+        PillRow { listOf("1" to "1x", "2" to "2x", "4" to "4x").forEach { (v, l) -> Pill(l, spd == v) { spd = v; su(put(Ns.GLOBAL, "darkening_rate_ratio", v)) } } }
+        Spacer(Modifier.height(6.dp))
         SettingSwitch(tr("Ekstra karartma"), Ns.SECURE, "reduce_bright_colors_activated", "Android 12+", icon = Icons.Rounded.BrightnessLow)
         val lvl = ctx.readSetting(Ns.SECURE, "reduce_bright_colors_level")?.toFloatOrNull() ?: 30f
         ValueSlider(tr("Karartma yoğunluğu"), lvl, 0f..100f, fmt = { "${it.roundToInt()}%" }, onChange = {}) { su(put(Ns.SECURE, "reduce_bright_colors_level", "${it.roundToInt()}")) }
@@ -160,6 +165,8 @@ fun SoundScreen() {
         }
     }
 
+    SoundAssistantSection()
+
     Label(tr("Ekolayzır"))
     EqCard()
 
@@ -249,6 +256,7 @@ fun EqCard() {
 fun CameraScreen() {
     val ctx = LocalContext.current
     val su = rememberSu()
+    CameraAssistantSection()
     Label("Deklanşör")
     NCard {
         SettingSwitch(tr("Deklanşör sesini zorla (Samsung)"), Ns.SYSTEM, "csc_pref_camera_forced_shuttersound_key", tr("Kapalı = sessiz çekim"), icon = Icons.Rounded.CameraAlt)
@@ -342,6 +350,12 @@ fun QuickScreen() {
         SettingSwitch(tr("Kilit ekranında bildirimler"), Ns.SECURE, "lock_screen_show_notifications", icon = Icons.Rounded.Lock)
         SettingSwitch(tr("Bildirim noktaları"), Ns.SECURE, "notification_badging", icon = Icons.Rounded.Circle)
     }
+    Label("QuickStar")
+    NCard {
+        SettingSwitch("Notification Multi-Window", Ns.GLOBAL, "notification_freeform_menuitem", tr("Bildirim menüsünde açılır pencere butonu"), icon = Icons.Rounded.OpenInNew)
+        SettingSwitch(tr("Panel renklendirme"), Ns.GLOBAL, "peace_coloring_enabled", tr("QuickStar renk profilini aç/kapat"), icon = Icons.Rounded.Palette)
+        SettingSwitch(tr("24 saat biçimi"), Ns.SYSTEM, "time_12_24", on = "24", off = "12", icon = Icons.Rounded.Schedule)
+    }
     Label(tr("Paneller"))
     NCard {
         PillRow {
@@ -403,6 +417,8 @@ fun RegiScreen() {
             }
         }
     }
+
+    SideKeySection()
 
     Label(tr("Güç menüsü"))
     NCard { ACTIONS.filter { it.danger }.forEach { a -> SettingRow(a.name, null, Icons.Rounded.PowerSettingsNew, onClick = { ask = a }) } }

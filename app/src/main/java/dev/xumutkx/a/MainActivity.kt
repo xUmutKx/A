@@ -47,6 +47,7 @@ val MODULES = listOf(
     Mod("import", "İçe aktar", "Samsung ayarlarını oku · yedekle", Icons.Rounded.CloudDownload),
     Mod("display", "Display", "Hz · DPI · perde · zaman aşımı", Icons.Rounded.Smartphone),
     Mod("rules", "Uygulama kuralları", "Uygulama başına Hz · ses · parlaklık", Icons.AutoMirrored.Rounded.Rule),
+    Mod("appvol", "App volume", "Uygulama başına ayrı ses (Samsung)", Icons.Rounded.SpeakerGroup),
     Mod("sound", "Sound", "Ekolayzır · adım · tuşla müzik", Icons.Rounded.GraphicEq),
     Mod("camera", "Camera", "Deklanşör · HAL3 · lensler", Icons.Rounded.PhotoCamera),
     Mod("quick", "QuickStar", "Durum çubuğu · saat · paneller", Icons.Rounded.Tune),
@@ -206,6 +207,7 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
                         "display" -> Page { DisplayScreen() }
                         "rules" -> RulesScreen()
                         "sound" -> Page { SoundScreen() }
+                        "appvol" -> AppVolumeScreen()
                         "camera" -> Page { CameraScreen() }
                         "quick" -> Page { QuickScreen() }
                         "regi" -> Page { RegiScreen() }

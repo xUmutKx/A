@@ -2,7 +2,9 @@
 
 Samsung Good Lock ailesinin (Display Assistant, Sound Assistant, Camera Assistant, QuickStar, RegiStar, Theme Park, Home Up, Good Lock, Hex One Themer) yerine geçen **tek, ~1.3 MB'lık root uygulaması**. Material 3, siyah / beyaz, Nothing tarzı, kırmızı vurgu.
 
-Samsung kodu içermez. Her özellik root (`su`), Android ayar anahtarları, erişilebilirlik servisi ve sensörlerle sıfırdan yazıldı.
+Samsung kodu içermez. Good Lock modüllerinin hangi sistem API'sini ve ayarı kullandığı çözümlendi, aynı API'ler A'nın kendi koduyla çağrılıyor. Samsung'a özel API'ler için A, kendi APK'sını `app_process` ile root olarak çalıştıran bir köprü (`RootMain`) kullanır: `SemSoundAssistantManager`, `SemWindowManager`, `CameraSettingProvider`.
+
+> ⚠️ Samsung köprüsü özellikleri cihazda henüz test edilmedi. Hata çıkarsa ekrandaki kırmızı hata metnini issue olarak aç.
 
 ## Kurulum
 
@@ -38,7 +40,8 @@ Samsung kodu içermez. Her özellik root (`su`), Android ayar anahtarları, eri�
 | Parlaklık sınırı profili (uygulama başına) | ✅ Uygulama kuralları |
 | Ekran perdesi (Screen curtain) | ✅ |
 | Ekstra karartma + yoğunluk | ✅ |
-| Uyarlanabilir parlaklık seçenekleri | 🟡 aç/kapa + ham parlaklık. Eğri ayarı 🔒 |
+| Uyarlanabilir parlaklık seçenekleri | ✅ aç/kapa, değişim hızı 1x/2x/4x (`darkening_rate_ratio`) |
+| Yan tuşa çift basma aksiyonu | ✅ `SemWindowManager` tuş özelleştirme |
 | Çözünürlük / DPI | ✅ (+ %75/%66/%50 hazır ayarlar) |
 | Animasyon ölçekleri | ✅ |
 
@@ -51,8 +54,11 @@ Samsung kodu içermez. Her özellik root (`su`), Android ayar anahtarları, eri�
 | Ses tuşu ile müzik kontrolü (uzun bas = sonraki/önceki) | ✅ ekran açıkken |
 | Ekolayzır + bas + surround + yükseltici | ✅ global |
 | Mono ses, sol/sağ denge | ✅ |
-| Uygulama başına ses (App volume) | 🟡 Uygulama açılınca medya sesini ayarlar. Gerçek ayrı akış 🔒 |
-| Dual app sound / Multi sound / ayrı uygulama sesi | 🔒 SemAudioManager |
+| Uygulama başına ses (App volume) | ✅ `SemSoundAssistantManager.setApplicationVolume`, ayrı modül |
+| Ses adımı aralığı (advanced volume step) | ✅ `setMediaVolumeInterval` |
+| Multi sound | ✅ `setMultiSoundOn` |
+| Navigasyonda medya sesini koru | ✅ `ignore_ducking` |
+| Dual app sound, cihaz başına çıkış | 🟡 API bulundu, arayüz sırada |
 | Özel titreşim desenleri, ses değiştirici, Bluetooth metronom | 🔒 |
 | Özel ses paneli renkleri / Flex Volume UI | 🔒 SystemUI eklentisi |
 
@@ -62,7 +68,8 @@ Samsung kodu içermez. Her özellik root (`su`), Android ayar anahtarları, eri�
 | Deklanşör sesini kapat | ✅ |
 | HAL3 / Camera2 bayrakları | ✅ |
 | Kamera / lens bilgisi (seviye, MP, odak, OIS) | ✅ |
-| Otomatik HDR, yakalama hızı, zaman aşımı, lens değiştirme, Pro preset, 24 MP vb. | 🔒 Camera Assistant ile Samsung Kamera arasındaki özel bağlantı üzerinden çalışıyor. İçe aktarma ile yedeklenir ve geri yüklenir |
+| Camera Assistant'ın 73 ayarı (Auto HDR, capture speed, quick tap shutter, camera timeout, lens switching, OIS, 24 MP, focus peaking, AF hızı, göstergeler…) | ✅ Samsung Kamera'nın `CameraSettingProvider`'ına root köprüsüyle doğrudan okunup yazılır |
+| Pro mode preset oluşturma | 🟡 API bulundu (`command_preset_*`), arayüz sırada |
 
 ### QuickStar
 | Özellik | A |
@@ -71,7 +78,8 @@ Samsung kodu içermez. Her özellik root (`su`), Android ayar anahtarları, eri�
 | Saat saniyesi, pil yüzdesi, ağ hızı | ✅ |
 | Bildirim ayarları (açılır, ertele, geçmiş, nokta) | ✅ |
 | Panel aç/kapat, SystemUI yenile | ✅ |
-| Panel renkleri, bulanıklık, buton düzeni, saat konumu, Notification Multi-Window | 🔒 SystemUI eklentisi |
+| Notification Multi-Window, panel renklendirme aç/kapa, 24 saat | ✅ |
+| Panel renk düzenleyici, bulanıklık, buton düzeni, saat konumu | 🔒 SystemUI eklentisi |
 
 ### RegiStar
 | Özellik | A |
@@ -79,7 +87,8 @@ Samsung kodu içermez. Her özellik root (`su`), Android ayar anahtarları, eri�
 | Back-Tap (çift / üçlü, hassasiyet, 13 aksiyon) | ✅ |
 | Güç menüsü (recovery, bootloader, download, hızlı yeniden başlat) | ✅ |
 | Hareketler (çift dokunma uyandır/kapat, kaldırınca uyandır, güç×2 kamera) | ✅ |
-| Yan tuş özelleştirme, Force touch, ayarlar ana sayfa düzeni | 🔒 |
+| Yan tuş uzun/çift basma | ✅ `SemWindowManager` |
+| Force touch, ayarlar ana sayfa düzeni | 🔒 |
 
 ### Theme Park + Hex One Themer
 | Özellik | A |

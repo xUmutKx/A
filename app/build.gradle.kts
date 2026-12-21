@@ -11,6 +11,7 @@ android {
         applicationId = "dev.xumutkx.a"
         minSdk = 26
         targetSdk = 35
+        ndk { abiFilters += "arm64-v8a" }
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
@@ -36,11 +37,12 @@ android {
     }
     kotlinOptions { jvmTarget = "17"; freeCompilerArgs += listOf("-opt-in=androidx.compose.foundation.layout.ExperimentalLayoutApi", "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api") }
     buildFeatures { compose = true; buildConfig = false }
-    packaging { resources { excludes += setOf("/META-INF/**", "kotlin/**", "DebugProbesKt.bin") } }
+    packaging { jniLibs { useLegacyPackaging = true }; resources { excludes += setOf("/META-INF/**", "kotlin/**", "DebugProbesKt.bin") } }
     dependenciesInfo { includeInApk = false; includeInBundle = false }
 }
 
 dependencies {
+    implementation("org.luckypray:dexkit:2.3.0")
     val bom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(bom)
     implementation("androidx.activity:activity-compose:1.9.3")

@@ -132,7 +132,10 @@ A aynı zamanda bir LSPosed modülü (Xposed API 82). LSPosed Manager → Modül
 | Uygulamalar (ek) | Mesajlar RCS + spam/engelleme · Dosyalarım güncelleme düzeltmesi · NFC kart filtresi · Hava durumu Çin sağlayıcı · Takvim tatilleri · diğer cihazlarda arama/SMS · SketchBook filigranı · S Pen çeviri Google · Galeri tüm ayarlar / Studio gizle · Samsung Internet hızlar, ülke kodu, özel sekme · Galaxy Wearable bölge/Wear OS |
 
 > Hepsi OneUIX'in hedef sınıf adlarından yazıldı ve **cihazda test edilmedi**; One UI sürümüne göre bazıları çalışmayabilir (LSPosed günlüğünde `A[...]` satırları hangisinin başarısız olduğunu gösterir).
-> Henüz yok: DexKit gerektiren Kamera, Arama, Galaxy Store, Video, Launcher, Bixby, Sağlık hook'ları · güç menüsü özelleştirme · QS çubuk gizleme / hızlı QS sayısı / ses-parlaklık çubuğu · Galeri'de paylaşılan albümleri gizleme · eSIM adaptör düzeltmesi.
+| Launcher + DexKit | kısayol rozeti · Tümünü kapat · uygulama araması · dock alt boşluğu · Kamera gizli menüler / sıcaklık kısıtı · Health Monitor ülke · Samsung Health Keşfet · fotoğraf düzenleme filigranı · Smart Manager CN resmi durum |
+
+> DexKit ile hedefler uygulama sürümüne göre bulunup önbelleğe alınır; `libdexkit.so` yalnızca arm64.
+> Henüz yok: Arama (kayıt/konum), Galaxy Store, Video, Bixby hook'ları · Launcher'da son uygulamalarda bellek ve 3 satırlı ızgara · güç menüsü özelleştirme · QS çubuk gizleme / hızlı QS sayısı / ses-parlaklık çubuğu · Galeri'de paylaşılan albümleri gizleme · eSIM adaptör düzeltmesi.
 
 ### Thermal Guardian · Memory Guardian
 | Özellik | A |

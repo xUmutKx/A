@@ -15,7 +15,9 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
  * Ayarlar uygulamadaki "LSPosed" ekranından gelir (XSharedPreferences "hooks").
  * Her hook kendi try bloğunda: One UI güncellemesi birini bozarsa diğerleri çalışır.
  */
-class Hook : IXposedHookLoadPackage {
+class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteInit {
+    override fun initZygote(p: de.robv.android.xposed.IXposedHookZygoteInit.StartupParam) { DexHooks.modulePath = p.modulePath }
+
 
     private val prefs by lazy { XSharedPreferences("dev.xumutkx.a", "hooks").apply { makeWorldReadable() } }
     private fun on(k: String): Boolean { prefs.reload(); return prefs.getBoolean(k, false) }
@@ -48,6 +50,9 @@ class Hook : IXposedHookLoadPackage {
             "com.sec.android.gallery3d" -> if (on("app_gallery_all")) gallery(lp.classLoader)
             "com.sec.android.app.sbrowser" -> browser(lp.classLoader)
             "com.samsung.android.app.watchmanager" -> watchManager(lp.classLoader)
+            "com.sec.android.app.launcher" -> launcher(lp.classLoader)
+            "com.sec.android.app.camera", "com.samsung.android.shealthmonitor", "com.sec.android.app.shealth",
+            "com.sec.android.mimage.photoretouching", "com.samsung.android.sm_cn" -> safe("dex") { DexHooks.apply(lp.packageName, lp.classLoader) { on(it) } }
         }
         if (on("rotation_all")) safe("rotation_all") {
             XposedHelpers.findAndHookMethod("com.android.internal.view.RotationPolicy", lp.classLoader, "areAllRotationsAllowed",
@@ -714,6 +719,59 @@ class Hook : IXposedHookLoadPackage {
                     @Suppress("UNCHECKED_CAST") val s = (p.result as? Set<String>)?.toMutableSet() ?: return
                     s.add("com.google.android.wearable.app.cn"); p.result = s
                 }
+            })
+        }
+    }
+
+    private fun launcher(cl: ClassLoader) {
+        val h = "com.honeyspace.ui"
+        if (on("lau_badge")) safe("lau_badge") {
+            runCatching {
+                XposedBridge.hookAllMethods(XposedHelpers.findClass("$h.common.iconview.AppShortcutBadgeCreator", cl), "create", XC_MethodReplacement.returnConstant(null))
+            }
+            runCatching {
+                XposedBridge.hookAllMethods(XposedHelpers.findClass("$h.common.iconview.DeepShortcutIconSupplier", cl), "drawSmallIcon", XC_MethodReplacement.DO_NOTHING)
+            }
+        }
+        if (on("lau_closeall")) safe("lau_closeall") {
+            XposedBridge.hookAllConstructors(XposedHelpers.findClass("$h.honeypots.tasklist.presentation.CloseAllButton", cl), object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) {
+                    val b = p.thisObject as View
+                    val hide = { b.visibility = View.GONE; b.right = b.left }
+                    hide(); b.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> hide() }
+                }
+            })
+        }
+        if (on("lau_search")) safe("lau_search") {
+            XposedBridge.hookAllConstructors(XposedHelpers.findClass("$h.honeypots.appscreen.presentation.AppsSearchBar", cl), object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) {
+                    val b = p.thisObject as View
+                    b.visibility = View.GONE
+                    b.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) { v.visibility = View.GONE }
+                        override fun onViewDetachedFromWindow(v: View) {}
+                    })
+                    b.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> if (v.visibility != View.GONE) v.visibility = View.GONE }
+                }
+            })
+        }
+        if (on("lau_dock")) safe("lau_dock") {
+            XposedBridge.hookAllMethods(XposedHelpers.findClass("$h.honeypots.hotseat.presentation.HotseatCellLayout", cl), "onLayout", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) = runCatching {
+                    val l = p.thisObject as android.view.ViewGroup
+                    val c = l.resources.configuration
+                    if (c.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT || c.smallestScreenWidthDp >= 600 || l.childCount == 0) return@runCatching
+                    val icon = l.getChildAt(0)
+                    val st = XposedHelpers.callMethod(icon, "getItemStyle") ?: return@runCatching
+                    val pos = XposedHelpers.callMethod(st, "getPosition") as android.graphics.Point
+                    val balloon = l.parent as View; val dock = balloon.parent as View
+                    val bottom = balloon.top + l.top + icon.top + pos.y + (XposedHelpers.callMethod(st, "getItemSize") as Int)
+                    val pad = Math.round(int("lau_dock_dp", 20) * l.resources.displayMetrics.density)
+                    val lp = dock.layoutParams as android.view.ViewGroup.MarginLayoutParams
+                    val top = dock.rootView.height - pad - bottom
+                    if (lp.topMargin != top) { lp.topMargin = top; dock.layoutParams = lp }
+                    dock.setPadding(dock.paddingLeft, dock.paddingTop, dock.paddingRight, 0)
+                }.let { }
             })
         }
     }

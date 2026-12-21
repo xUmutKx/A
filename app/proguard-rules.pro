@@ -3,3 +3,6 @@
 -keep class dev.xumutkx.a.hook.Hook { *; }
 -keep class dev.xumutkx.a.HookState { *; }
 -dontwarn de.robv.android.xposed.**
+
+-keep class org.luckypray.dexkit.** { *; }
+-dontwarn org.luckypray.dexkit.**

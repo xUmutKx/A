@@ -71,3 +71,28 @@ fun TileIcon(spec: String, size: Int = 20, tint: Color = Color.White) {
     }
     if (real != null) Image(real, null, Modifier.size(size.dp)) else Icon(iconFor(spec), null, Modifier.size(size.dp), tint = tint)
 }
+
+fun cmdIcon(cmd: String?): ImageVector = when (cmd) {
+    "svc power reboot || reboot" -> Icons.Rounded.RestartAlt
+    "setprop ctl.restart zygote" -> Icons.Rounded.Autorenew
+    "reboot recovery" -> Icons.Rounded.Build
+    "reboot bootloader" -> Icons.Rounded.Memory
+    "reboot download" -> Icons.Rounded.Download
+    "reboot -p" -> Icons.Rounded.PowerSettingsNew
+    "pkill -f com.android.systemui" -> Icons.Rounded.Refresh
+    "input keyevent 223" -> Icons.Rounded.Lock
+    "input keyevent 120" -> Icons.Rounded.Screenshot
+    "input keyevent 187" -> Icons.Rounded.Layers
+    "input keyevent 3" -> Icons.Rounded.Home
+    "input keyevent 4" -> Icons.Rounded.Undo
+    "input keyevent 219" -> Icons.Rounded.Assistant
+    "cmd statusbar expand-notifications" -> Icons.Rounded.Notifications
+    "cmd statusbar expand-settings" -> Icons.Rounded.Settings
+    "input keyevent 85" -> Icons.Rounded.PlayArrow
+    "input keyevent 87" -> Icons.Rounded.SkipNext
+    "am start -a android.media.action.STILL_IMAGE_CAMERA" -> Icons.Rounded.CameraAlt
+    null, "" -> Icons.Rounded.RadioButtonUnchecked
+    else -> if ("wifi" in cmd) Icons.Rounded.Wifi else Icons.Rounded.Bolt
+}
+
+fun actIcon(name: String): ImageVector = cmdIcon(ACTIONS.firstOrNull { it.name == name }?.cmd)

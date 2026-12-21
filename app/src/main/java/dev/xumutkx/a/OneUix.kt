@@ -150,6 +150,8 @@ private val uixLock = Mutex()
  * Dosya yerinde yazılır (sahibi ve SELinux etiketi korunur), ilk hali yedeklenir. Kapatılan sayısını döndürür.
  */
 suspend fun turnOffInOneUix(keys: Set<String>): Int = uixLock.withLock {
+    // A'nın modülü LSPosed'da kapalıyken OneUIX'i kapatırsak özellik tamamen kaybolur
+    if (!HookState.active()) return 0
     val json = readOneUix() ?: return 0
     val root = runCatching { JSONObject(json) }.getOrNull() ?: return 0
     var n = 0

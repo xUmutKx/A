@@ -206,7 +206,9 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
     var root by remember { mutableStateOf(Root.available) }
     LaunchedEffect(Unit) { if (root == null) root = Root.check() }
     BackHandler(screen != "home") { screen = "home" }
+    LaunchedEffect(Unit) { UixSync.run(ctx) }
 
+    Box(Modifier.fillMaxSize()) {
     AnimatedContent(screen, transitionSpec = {
         if (targetState != "home")
             (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(260))) togetherWith
@@ -248,6 +250,8 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
                 }
             }
         } }
+    }
+    StatusBanners(Modifier.align(Alignment.BottomCenter))
     }
 }
 

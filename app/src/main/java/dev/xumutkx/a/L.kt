@@ -633,6 +633,14 @@ private val EN: Map<String, String> = hashMapOf(
     "Ana ekrana ekle" to "Add to home screen",
     "Hareketli (GIF) uygulama ikonu Android'de mümkün değil; seçtiğin GIF'in ilk karesi kullanılır." to "Animated (GIF) app icons are not possible on Android; only the first frame of a GIF is used.",
     "Bu ana ekran kısayol eklemeyi desteklemiyor." to "This launcher cannot add shortcuts.",
+    "OneUIX'te açık ayarlar A'da da açıldı. Çakışmasın diye OneUIX'tekileri kapat." to "Settings enabled in OneUIX are now on in A too. Turn them off in OneUIX to avoid conflicts.",
+    "OneUIX'te kapat" to "Turn off in OneUIX",
+    "Önce LSPosed'da A modülünü aç ve telefonu yeniden başlat." to "Enable the A module in LSPosed first and reboot.",
+    "OneUIX ayarı yazılamadı." to "Could not write OneUIX settings.",
+    "Değişiklik için telefonu yeniden başlat." to "Reboot the phone to apply the change.",
+    "Değişiklik için One UI'ı yenile." to "Restart One UI to apply the change.",
+    "SONRA" to "LATER",
+    "Telefon şimdi yeniden başlatılacak. Devam?" to "The phone will reboot now. Continue?",
 )
 
 /** Kaynakta İngilizce yazılmış metinlerin Türkçesi. */

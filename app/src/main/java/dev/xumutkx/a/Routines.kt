@@ -145,7 +145,7 @@ fun RoutineEditor(init: Routine, onSave: (Routine) -> Unit, onDelete: () -> Unit
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(tr("Hazır aksiyon ekle"), style = MaterialTheme.typography.labelSmall); Spacer(Modifier.height(4.dp))
-                PillRow { ACTIONS.filter { !it.danger }.forEach { a -> Pill(a.name) { r = r.copy(steps = r.steps + a.cmd) } } }
+                PillRow { ACTIONS.filter { !it.danger }.forEach { a -> Pill(a.name, icon = cmdIcon(a.cmd)) { r = r.copy(steps = r.steps + a.cmd) } } }
                 Spacer(Modifier.height(6.dp))
                 PillRow {
                     Pill("60 Hz") { r = r.copy(steps = r.steps + "settings put system peak_refresh_rate 60.0; settings put system min_refresh_rate 60.0") }

@@ -428,8 +428,8 @@ fun RegiScreen() {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(6.dp))
             PillRow {
-                Pill(tr("Kapalı"), cur.isBlank()) { cur = ""; Rules.setStr(ctx, key, "") }
-                ACTIONS.filter { !it.danger }.forEach { a -> Pill(a.name, cur == a.cmd) { cur = a.cmd; Rules.setStr(ctx, key, a.cmd) } }
+                Pill(tr("Kapalı"), cur.isBlank(), icon = Icons.Rounded.Block) { cur = ""; Rules.setStr(ctx, key, "") }
+                ACTIONS.filter { !it.danger }.forEach { a -> Pill(a.name, cur == a.cmd, icon = cmdIcon(a.cmd)) { cur = a.cmd; Rules.setStr(ctx, key, a.cmd) } }
             }
         }
     }
@@ -437,7 +437,7 @@ fun RegiScreen() {
     SideKeySection()
 
     Label(tr("Aksiyonlar"))
-    NCard { PillRow { ACTIONS.filter { !it.danger }.forEach { a -> Pill(a.name) { su(a.cmd) } } } }
+    NCard { PillRow { ACTIONS.filter { !it.danger }.forEach { a -> Pill(a.name, icon = cmdIcon(a.cmd)) { su(a.cmd) } } } }
 
     Label(tr("Hareketler · tuşlar"))
     NCard {

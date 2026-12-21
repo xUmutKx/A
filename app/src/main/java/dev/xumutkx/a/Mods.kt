@@ -145,9 +145,9 @@ val HOOK_GROUPS = listOf(
 
 @Composable
 fun HookRow(h: HookItem, prefs: SharedPreferences, onToggle: (Boolean) -> Unit = {}) {
-    var v by remember(h.key) { mutableStateOf(prefs.getBoolean(h.key, false)) }
+    var v by remember(h.key, UixSync.rev) { mutableStateOf(prefs.getBoolean(h.key, false)) }
     val uixOff = rememberUixOff()
-    SwitchRow(h.title, h.sub, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply(); if (it) uixOff(h.key); onToggle(it) }
+    SwitchRow(h.title, h.sub, v, h.icon) { v = it; prefs.edit().putBoolean(h.key, it).apply(); uixOff(h.key); Restart.need(h.key); onToggle(it) }
     if (h.key == "sui_carrier" && v) {
         var cn by remember { mutableStateOf(prefs.getString("carrier_name", "") ?: "") }
         OutlinedTextField(cn, { cn = it; prefs.edit().putString("carrier_name", it).apply() }, Modifier.fillMaxWidth(), singleLine = true,

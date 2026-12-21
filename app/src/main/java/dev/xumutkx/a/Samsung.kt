@@ -258,12 +258,12 @@ fun SideKeySection() {
             Text(tr(label), style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(6.dp))
             PillRow {
-                Pill("Varsayılan", cur.isBlank()) {
+                Pill("Varsayılan", cur.isBlank(), icon = cmdIcon("")) {
                     cur = ""; Rules.setStr(ctx, "sidekey_$press", "")
                     scope.launch { Bridge.run("key", "del", "$press", "26")["ERR"]?.let { err = it } }
                 }
                 ACTIONS.filter { !it.danger }.forEach { a ->
-                    Pill(a.name, cur == a.cmd) {
+                    Pill(a.name, cur == a.cmd, icon = cmdIcon(a.cmd)) {
                         cur = a.cmd; Rules.setStr(ctx, "sidekey_$press", a.cmd)
                         scope.launch { Bridge.run("key", "set", "$press", "26")["ERR"]?.let { err = it } }
                     }

@@ -211,7 +211,7 @@ fun PowerMenuScreen() {
         Hint(tr("Yan tuşa uzun basınca açılan Samsung menüsü. Düğmeleri ekle, çıkar, sırala."))
         PowerGrid(order.map { label(it) }, order.map(::iconFor))
         if (fromUix && !on) Hint("Bu düzen OneUIX'ten okundu. Aşağıdaki anahtarı açarsan A devralır ve OneUIX'teki kapatılır.")
-        SwitchRow("Güç menüsünü değiştir", null, on, Icons.Rounded.PowerSettingsNew) { on = it; save(order); prefs.edit().putBoolean("pm_custom", it).apply(); if (it) uixOff("pm_custom") }
+        SwitchRow("Güç menüsünü değiştir", null, on, Icons.Rounded.PowerSettingsNew) { on = it; save(order); prefs.edit().putBoolean("pm_custom", it).apply(); uixOff("pm_custom"); Restart.need("pm_custom") }
         if (on) {
             ReorderList(order, ::save) { n ->
                 Icon(iconFor(n), null, Modifier.size(18.dp)); Spacer(Modifier.width(10.dp))
@@ -225,27 +225,6 @@ fun PowerMenuScreen() {
         }
     }
     ask?.let { a -> Confirm(a.name, "Bu işlem cihazı etkiler. Devam?", onYes = { su(a.cmd) }, onDismiss = { ask = null }) }
-}
-
-private fun actIcon(name: String): ImageVector = when (ACTIONS.firstOrNull { it.name == name }?.cmd) {
-    "svc power reboot || reboot" -> Icons.Rounded.RestartAlt
-    "setprop ctl.restart zygote" -> Icons.Rounded.Autorenew
-    "reboot recovery" -> Icons.Rounded.Build
-    "reboot bootloader" -> Icons.Rounded.Memory
-    "reboot download" -> Icons.Rounded.Download
-    "reboot -p" -> Icons.Rounded.PowerSettingsNew
-    "pkill -f com.android.systemui" -> Icons.Rounded.Refresh
-    "input keyevent 223" -> Icons.Rounded.Lock
-    "input keyevent 120" -> Icons.Rounded.Screenshot
-    "input keyevent 187" -> Icons.Rounded.Layers
-    "input keyevent 3" -> Icons.Rounded.Home
-    "input keyevent 4" -> Icons.Rounded.Undo
-    "input keyevent 219" -> Icons.Rounded.Assistant
-    "cmd statusbar expand-notifications" -> Icons.Rounded.Notifications
-    "cmd statusbar expand-settings" -> Icons.Rounded.Settings
-    "input keyevent 85" -> Icons.Rounded.PlayArrow
-    "input keyevent 87" -> Icons.Rounded.SkipNext
-    else -> Icons.Rounded.Bolt
 }
 
 // ───────────────────────── SES PANELİ ─────────────────────────

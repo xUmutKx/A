@@ -89,7 +89,7 @@ fun Label(text: String, modifier: Modifier = Modifier) {
     Row(modifier.padding(top = 18.dp, bottom = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(NRed))
         Spacer(Modifier.width(8.dp))
-        Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr(text).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -118,7 +118,7 @@ fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier,
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = if (selected) cs.onPrimary else cs.onSurface, fontFamily = Mono, fontSize = 13.sp)
+        Text(tr(text), color = if (selected) cs.onPrimary else cs.onSurface, fontFamily = Mono, fontSize = 13.sp)
     }
 }
 
@@ -134,13 +134,13 @@ fun NButton(text: String, modifier: Modifier = Modifier, danger: Boolean = false
     Button(
         onClick = onClick, modifier = modifier, shape = CircleShape,
         colors = ButtonDefaults.buttonColors(containerColor = if (danger) NRed else cs.primary, contentColor = if (danger) Color.White else cs.onPrimary)
-    ) { Text(text, fontFamily = Mono) }
+    ) { Text(tr(text), fontFamily = Mono) }
 }
 
 @Composable
 fun NOutlined(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = modifier, shape = CircleShape, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-        Text(text, fontFamily = Mono, color = MaterialTheme.colorScheme.onSurface)
+        Text(tr(text), fontFamily = Mono, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -168,8 +168,8 @@ fun SettingRow(title: String, sub: String? = null, icon: ImageVector? = null, on
     ) {
         if (icon != null) { IconBadge(icon); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(title), style = MaterialTheme.typography.bodyLarge)
+            if (sub != null) Text(tr(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
         else if (onClick != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -181,8 +181,8 @@ fun SwitchRow(title: String, sub: String? = null, checked: Boolean, icon: ImageV
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!checked) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { IconBadge(icon, tint = if (checked) Color.White else MaterialTheme.colorScheme.onSurface, bg = if (checked) NRed else MaterialTheme.colorScheme.surfaceContainerHighest); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(title), style = MaterialTheme.typography.bodyLarge)
+            if (sub != null) Text(tr(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onChange, colors = nSwitchColors())
     }
@@ -213,7 +213,7 @@ fun ValueSlider(title: String, value: Float, range: ClosedFloatingPointRange<Flo
     var cur by remember(value) { mutableFloatStateOf(value) }
     Column(Modifier.padding(vertical = 4.dp)) {
         Row {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(tr(title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(fmt(cur), fontFamily = Mono, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(value = cur, onValueChange = { cur = it; onChange(it) }, onValueChangeFinished = { onDone(cur) },
@@ -241,7 +241,7 @@ fun rememberSu(quiet: Boolean = false, onResult: (Res) -> Unit = {}): (String) -
             scope.launch {
                 val r = Root.exec(cmd)
                 onResult(r)
-                if (!r.ok) Toast.makeText(ctx, "Hata: " + (r.err.ifBlank { r.out }.take(160).ifBlank { "kod ${r.code}" }), Toast.LENGTH_SHORT).show()
+                if (!r.ok) Toast.makeText(ctx, tr("Hata: ") + (r.err.ifBlank { r.out }.take(160).ifBlank { "kod ${r.code}" }), Toast.LENGTH_SHORT).show()
                 else if (!quiet) Toast.makeText(ctx, "✓ Uygulandı", Toast.LENGTH_SHORT).show()
             }
             Unit
@@ -254,10 +254,10 @@ fun Confirm(title: String, text: String, onYes: () -> Unit, onDismiss: () -> Uni
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text(title, fontFamily = Mono) },
-        text = { Text(text) },
-        confirmButton = { TextButton({ onYes(); onDismiss() }) { Text("EVET", color = NRed, fontFamily = Mono) } },
-        dismissButton = { TextButton(onDismiss) { Text("VAZGEÇ", color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } },
+        title = { Text(tr(title), fontFamily = Mono) },
+        text = { Text(tr(text)) },
+        confirmButton = { TextButton({ onYes(); onDismiss() }) { Text(tr("EVET"), color = NRed, fontFamily = Mono) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("VAZGEÇ"), color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } },
     )
 }
 
@@ -270,7 +270,7 @@ fun FlagSwitch(title: String, key: String, sub: String? = null, icon: ImageVecto
 }
 
 @Composable
-fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+fun Hint(text: String) = Text(tr(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
 
 @Composable
 fun NDivider() = HorizontalDivider(Modifier.padding(vertical = 2.dp), color = MaterialTheme.colorScheme.outlineVariant)

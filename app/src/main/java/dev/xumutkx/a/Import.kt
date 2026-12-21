@@ -115,21 +115,21 @@ fun ImportScreen() {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
-            Label("Samsung → A")
+            Label(tr("Samsung → A"))
             NCard {
-                Text("Good Lock modüllerinin kayıtlı ayarlarını root ile okur: hangi seçenek açık, hangisi kapalı. Yedekler, A'da karşılığı olanları otomatik uygular.",
+                Text(tr("Good Lock modüllerinin kayıtlı ayarlarını root ile okur: hangi seçenek açık, hangisi kapalı. Yedekler, A'da karşılığı olanları otomatik uygular."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
-                NButton(if (busy) "Taranıyor…" else "Ayarları tara", Modifier.fillMaxWidth()) { if (!busy) scan() }
+                NButton(if (busy) tr("Taranıyor…") else tr("Ayarları tara"), Modifier.fillMaxWidth()) { if (!busy) scan() }
                 if (data != null) {
                     Spacer(Modifier.height(8.dp))
-                    NOutlined("Hepsini yedekle → /sdcard/A/samsung", Modifier.fillMaxWidth()) {
+                    NOutlined(tr("Hepsini yedekle → /sdcard/A/samsung"), Modifier.fillMaxWidth()) {
                         su("mkdir -p /sdcard/A/samsung; " + SAMSUNG_PKGS.joinToString("; ") { (p, _) ->
                             "[ -d /data/data/$p ] && { mkdir -p /sdcard/A/samsung/$p; cp -rf /data/data/$p/shared_prefs /data/data/$p/databases /data/data/$p/files /sdcard/A/samsung/$p/ 2>/dev/null; }"
                         } + "; true")
                     }
                     Spacer(Modifier.height(6.dp))
-                    NButton("A'ya aktar (${mapped.size} ayar)", Modifier.fillMaxWidth()) {
+                    NButton((if (L.en) "Apply to A" else "A'ya aktar") + " (${mapped.size})", Modifier.fillMaxWidth()) {
                         if (mapped.isNotEmpty()) {
                             su(mapped.joinToString("; ") { it.second.second })
                             report = mapped.joinToString("\n") { (app, pc) -> "$app · ${pc.first.key} = ${pc.first.value}" }
@@ -161,7 +161,7 @@ fun ImportScreen() {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(a.name, fontFamily = Mono)
-                        Text(if (!a.installed) "yüklü değil" else "${a.prefs.size} kayıt · $on açık · $off kapalı",
+                        Text(if (!a.installed) tr("yüklü değil") else (if (L.en) "${a.prefs.size} entries · $on on · $off off" else "${a.prefs.size} kayıt · $on açık · $off kapalı"),
                             fontSize = 11.sp, color = if (a.installed) MaterialTheme.colorScheme.onSurfaceVariant else NRed)
                     }
                     Text(if (open == a.pkg) "−" else "+", fontFamily = Mono, fontSize = 20.sp)
@@ -174,11 +174,11 @@ fun ImportScreen() {
                         Text(p.file, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     val v = when {
-                        p.type == "boolean" && p.value == "true" -> "AÇIK"
-                        p.type == "boolean" -> "KAPALI"
+                        p.type == "boolean" && p.value == "true" -> tr("AÇIK")
+                        p.type == "boolean" -> tr("KAPALI")
                         else -> p.value.take(24)
                     }
-                    Text(v, fontFamily = Mono, fontSize = 12.sp, color = if (v == "AÇIK") NRed else MaterialTheme.colorScheme.onSurface)
+                    Text(v, fontFamily = Mono, fontSize = 12.sp, color = if (v == tr("AÇIK")) NRed else MaterialTheme.colorScheme.onSurface)
                 }
             }
         }

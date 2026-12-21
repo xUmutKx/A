@@ -73,7 +73,7 @@ fun ThemeScreen() {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
-            Label("Monet · sistem paleti")
+            Label(tr("Monet · sistem paleti"))
             NCard {
                 PillRow {
                     SEEDS.forEach { c ->
@@ -88,30 +88,30 @@ fun ThemeScreen() {
                 Spacer(Modifier.height(12.dp))
                 PillRow { STYLES.forEach { s -> Pill(s.lowercase().replace('_', ' '), style == s) { style = s } } }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NButton("Uygula", Modifier.weight(1f)) {
+                    NButton(tr("Uygula"), Modifier.weight(1f)) {
                         val json = """{"android.theme.customization.system_palette":"$seed","android.theme.customization.accent_color":"$seed","android.theme.customization.theme_style":"$style","android.theme.customization.color_source":"preset"}"""
                         su(put(Ns.SECURE, "theme_customization_overlay_packages", json))
                     }
-                    NOutlined("Duvar kâğıdı", Modifier.weight(1f)) { su(del(Ns.SECURE, "theme_customization_overlay_packages")) }
+                    NOutlined(tr("Duvar kâğıdı"), Modifier.weight(1f)) { su(del(Ns.SECURE, "theme_customization_overlay_packages")) }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("AOSP/Pixel tabanlı ROM'larda çalışır. One UI için overlay listesinden tema paketlerini aç.",
+                Text(tr("AOSP/Pixel tabanlı ROM'larda çalışır. One UI için overlay listesinden tema paketlerini aç."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Label("Yazı · mod")
+            Label(tr("Yazı · mod"))
             NCard {
                 val fs = ctx.readSetting(Ns.SYSTEM, "font_scale")?.toFloatOrNull() ?: 1f
-                ValueSlider("Yazı boyutu", fs, 0.8f..1.6f, steps = 7, fmt = { "%.2fx".format(it) }, onChange = {}) {
+                ValueSlider(tr("Yazı boyutu"), fs, 0.8f..1.6f, steps = 7, fmt = { "%.2fx".format(it) }, onChange = {}) {
                     su(put(Ns.SYSTEM, "font_scale", "%.2f".format(java.util.Locale.US, it)))
                 }
                 Spacer(Modifier.height(6.dp))
                 PillRow {
-                    Pill("Koyu mod") { su("cmd uimode night yes") }
-                    Pill("Açık mod") { su("cmd uimode night no") }
-                    Pill("Otomatik") { su("cmd uimode night auto") }
+                    Pill(tr("Koyu mod")) { su("cmd uimode night yes") }
+                    Pill(tr("Açık mod")) { su("cmd uimode night no") }
+                    Pill(tr("Otomatik")) { su("cmd uimode night auto") }
                 }
             }
-            Label("Overlay yöneticisi (${overlays.count { it.enabled }}/${overlays.size})")
+            Label((if (L.en) "Overlay manager" else "Overlay yöneticisi") + " (${overlays.count { it.enabled }}/${overlays.size})")
             OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Ara…") }, singleLine = true,
                 colors = nFieldColors(), textStyle = MonoStyle, shape = RoundedCornerShape(18.dp))
             Spacer(Modifier.height(8.dp))
@@ -170,12 +170,12 @@ fun AppsScreen() {
         item {
             HomeUpGestures()
             Label("Uygulamalar")
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Uygulama ara…") }, singleLine = true,
+            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Uygulama ara…")) }, singleLine = true,
                 colors = nFieldColors(), textStyle = MonoStyle, shape = RoundedCornerShape(18.dp))
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Sistem", showSys) { showSys = !showSys }
-                Pill("Dondurulmuş", onlyFrozen) { onlyFrozen = !onlyFrozen }
-                Pill("Önbelleği temizle") { su("pm trim-caches 999G") }
+                Pill(tr("Sistem"), showSys) { showSys = !showSys }
+                Pill(tr("Dondurulmuş"), onlyFrozen) { onlyFrozen = !onlyFrozen }
+                Pill(tr("Önbelleği temizle")) { su("pm trim-caches 999G") }
             }
             if (apps == null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NRed, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
         }
@@ -204,7 +204,7 @@ fun AppsScreen() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(a.pkg, style = MonoStyle)
-                    NButton(if (a.enabled) "Dondur" else "Çöz", Modifier.fillMaxWidth()) {
+                    NButton(if (a.enabled) tr("Dondur") else tr("Çöz"), Modifier.fillMaxWidth()) {
                         if (a.enabled) su("pm disable-user --user 0 ${a.pkg}") else su("pm enable ${a.pkg}")
                         update(a.pkg, !a.enabled); sel = null
                     }
@@ -213,9 +213,9 @@ fun AppsScreen() {
                     NButton("Verileri sil", Modifier.fillMaxWidth(), danger = true) { ask = true }
                 }
             },
-            confirmButton = { TextButton({ sel = null }) { Text("KAPAT", fontFamily = Mono, color = MaterialTheme.colorScheme.onSurface) } },
+            confirmButton = { TextButton({ sel = null }) { Text(tr("KAPAT"), fontFamily = Mono, color = MaterialTheme.colorScheme.onSurface) } },
         )
-        if (ask) Confirm("Verileri sil", "${a.label} uygulamasının tüm verileri silinecek. Geri alınamaz.",
+        if (ask) Confirm(tr("Verileri sil"), if (L.en) "All data of ${a.label} will be deleted. This can't be undone." else "${a.label} uygulamasının tüm verileri silinecek. Geri alınamaz.",
             onYes = { su("pm clear ${a.pkg}"); sel = null }, onDismiss = { ask = false })
     }
 }
@@ -234,9 +234,9 @@ fun ShellScreen() {
             }
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(cmd, { cmd = it }, Modifier.fillMaxWidth(), placeholder = { Text("# komut") },
+        OutlinedTextField(cmd, { cmd = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("# komut")) },
             colors = nFieldColors(), textStyle = MonoStyle, shape = RoundedCornerShape(18.dp))
-        NButton(if (busy) "…" else "Çalıştır", Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        NButton(if (busy) "…" else tr("Çalıştır"), Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
             if (cmd.isBlank() || busy) return@NButton
             busy = true
             scope.launch {
@@ -247,7 +247,7 @@ fun ShellScreen() {
         }
         NCard(Modifier.weight(1f)) {
             SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
-                Text(out.ifBlank { "Çıktı burada görünür." }, style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(out.ifBlank { tr("Çıktı burada görünür.") }, style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -258,27 +258,27 @@ fun ShellScreen() {
 fun HomeUpGestures() {
     val ctx = LocalContext.current
     val su = rememberSu()
-    Label("Hareketler")
+    Label(tr("Hareketler"))
     NCard {
         PillRow {
-            Pill("Hareket gezinme") { su("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; " + put(Ns.SECURE, "navigation_mode", "2")) }
-            Pill("3 tuş") { su("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; " + put(Ns.SECURE, "navigation_mode", "0")) }
+            Pill(tr("Hareket gezinme")) { su("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; " + put(Ns.SECURE, "navigation_mode", "2")) }
+            Pill(tr("3 tuş")) { su("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; " + put(Ns.SECURE, "navigation_mode", "0")) }
         }
         Spacer(Modifier.height(6.dp))
-        SettingSwitch("Hareket ipucu çubuğu (Samsung)", Ns.GLOBAL, "navigation_bar_gesture_hint", icon = Icons.Rounded.HorizontalRule)
-        SettingSwitch("Tam ekranda hareketler (Samsung)", Ns.GLOBAL, "navigation_bar_gesture_while_hidden", icon = Icons.Rounded.Fullscreen)
-        SettingSwitch("Klavye gizle butonu (Samsung)", Ns.GLOBAL, "navigation_bar_button_to_hide_keyboard", icon = Icons.Rounded.KeyboardHide)
-        listOf("back_gesture_inset_scale_left" to "Sol geri hassasiyeti", "back_gesture_inset_scale_right" to "Sağ geri hassasiyeti").forEach { (k, n) ->
+        SettingSwitch(tr("Hareket ipucu çubuğu (Samsung)"), Ns.GLOBAL, "navigation_bar_gesture_hint", icon = Icons.Rounded.HorizontalRule)
+        SettingSwitch(tr("Tam ekranda hareketler (Samsung)"), Ns.GLOBAL, "navigation_bar_gesture_while_hidden", icon = Icons.Rounded.Fullscreen)
+        SettingSwitch(tr("Klavye gizle butonu (Samsung)"), Ns.GLOBAL, "navigation_bar_button_to_hide_keyboard", icon = Icons.Rounded.KeyboardHide)
+        listOf("back_gesture_inset_scale_left" to tr("Sol geri hassasiyeti"), "back_gesture_inset_scale_right" to tr("Sağ geri hassasiyeti")).forEach { (k, n) ->
             val cur = ctx.readSetting(Ns.SECURE, k)?.toFloatOrNull() ?: 1f
             ValueSlider(n, cur, 0.5f..2.5f, steps = 7, fmt = { "%.2fx".format(it) }, onChange = {}) { su(put(Ns.SECURE, k, "%.2f".format(java.util.Locale.US, it))) }
         }
     }
-    Label("Görev · bellek")
+    Label(tr("Görev · bellek"))
     NCard {
         PillRow {
-            Pill("Arka planı temizle") { su("am kill-all") }
-            Pill("Önbellekleri temizle") { su("pm trim-caches 999G") }
-            Pill("Launcher'ı yenile") { su("am force-stop com.sec.android.app.launcher; am force-stop com.google.android.apps.nexuslauncher; true") }
+            Pill(tr("Arka planı temizle")) { su("am kill-all") }
+            Pill(tr("Önbellekleri temizle")) { su("pm trim-caches 999G") }
+            Pill(tr("Launcher'ı yenile")) { su("am force-stop com.sec.android.app.launcher; am force-stop com.google.android.apps.nexuslauncher; true") }
         }
     }
 }

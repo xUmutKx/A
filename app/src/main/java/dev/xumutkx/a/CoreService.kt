@@ -64,7 +64,7 @@ class CoreService : Service(), SensorEventListener {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("core", "A servis", NotificationManager.IMPORTANCE_MIN))
         val n = Notification.Builder(this, "core").setSmallIcon(R.drawable.ic_tile)
-            .setContentTitle("A çalışıyor").setContentText("Back‑Tap · Ekolayzır").setOngoing(true).build()
+            .setContentTitle(tr("A çalışıyor")).setContentText(tr("Back‑Tap · Ekolayzır")).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(1, n)
 

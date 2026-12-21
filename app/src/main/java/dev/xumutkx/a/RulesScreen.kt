@@ -54,13 +54,13 @@ fun RulesScreen() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
             if (!a11y) NCard(Modifier.padding(bottom = 10.dp)) {
-                SettingRow("Servis kapalı", "Kurallar için erişilebilirlik servisi gerekli. Root ile aç.", Icons.Rounded.Accessibility)
-                NButton("Servisi aç", Modifier.fillMaxWidth()) { su(ENABLE_A11Y); a11y = true }
+                SettingRow(tr("Servis kapalı"), tr("Kurallar için erişilebilirlik servisi gerekli. Root ile aç."), Icons.Rounded.Accessibility)
+                NButton(tr("Servisi aç"), Modifier.fillMaxWidth()) { su(ENABLE_A11Y); a11y = true }
             }
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Uygulama ara…") }, singleLine = true,
+            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Uygulama ara…")) }, singleLine = true,
                 leadingIcon = { Icon(Icons.Rounded.Search, null) }, colors = nFieldColors(), textStyle = MonoStyle, shape = RoundedCornerShape(18.dp))
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Kuralı olanlar (${rules.size})", onlyRules) { onlyRules = !onlyRules }
+                Pill((if (L.en) "With rules" else "Kuralı olanlar") + " (${rules.size})", onlyRules) { onlyRules = !onlyRules }
             }
             if (apps == null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NRed, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
         }
@@ -91,10 +91,10 @@ fun RulesScreen() {
 fun summary(r: Rule) = listOfNotNull(
     r.hz.takeIf { it > 0 }?.let { "$it Hz" },
     r.timeoutSec.takeIf { it > 0 }?.let { "${it}sn" },
-    "açık tut".takeIf { r.keepOn },
-    r.brightMax.takeIf { it >= 0 }?.let { "parlaklık ≤${it * 100 / 255}%" },
-    r.mediaVol.takeIf { it >= 0 }?.let { "ses %$it" },
-    when (r.rotate) { 0 -> "dikey"; 1 -> "otomatik döndür"; else -> null },
+    tr("açık tut").takeIf { r.keepOn },
+    r.brightMax.takeIf { it >= 0 }?.let { (if (L.en) "brightness" else "parlaklık") + " ≤${it * 100 / 255}%" },
+    r.mediaVol.takeIf { it >= 0 }?.let { (if (L.en) "volume " else "ses %") + "$it" + (if (L.en) "%" else "") },
+    when (r.rotate) { 0 -> tr("dikey"); 1 -> tr("otomatik döndür"); else -> null },
 ).joinToString(" · ")
 
 @Composable
@@ -111,27 +111,27 @@ fun RuleDialog(a: AppRow, init: Rule, onSave: (Rule) -> Unit, onDismiss: () -> U
         title = { Row(verticalAlignment = Alignment.CenterVertically) { AppIcon(a.pkg); Spacer(Modifier.width(10.dp)); Text(a.label, fontFamily = Mono, maxLines = 1) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Yenileme hızı", style = MaterialTheme.typography.labelSmall); Spacer(Modifier.height(6.dp))
-                PillRow { Pill("Varsayılan", r.hz < 0) { r = r.copy(hz = -1) }; modes.forEach { hz -> Pill("$hz", r.hz == hz) { r = r.copy(hz = hz) } } }
+                Text(tr("Yenileme hızı"), style = MaterialTheme.typography.labelSmall); Spacer(Modifier.height(6.dp))
+                PillRow { Pill(tr("Varsayılan"), r.hz < 0) { r = r.copy(hz = -1) }; modes.forEach { hz -> Pill("$hz", r.hz == hz) { r = r.copy(hz = hz) } } }
                 Spacer(Modifier.height(12.dp))
-                Text("Ekran zaman aşımı", style = MaterialTheme.typography.labelSmall); Spacer(Modifier.height(6.dp))
+                Text(tr("Ekran zaman aşımı"), style = MaterialTheme.typography.labelSmall); Spacer(Modifier.height(6.dp))
                 PillRow {
-                    Pill("Varsayılan", r.timeoutSec < 0) { r = r.copy(timeoutSec = -1) }
+                    Pill(tr("Varsayılan"), r.timeoutSec < 0) { r = r.copy(timeoutSec = -1) }
                     listOf(30 to "30sn", 60 to "1dk", 300 to "5dk", 600 to "10dk", 1800 to "30dk").forEach { (s, l) -> Pill(l, r.timeoutSec == s) { r = r.copy(timeoutSec = s) } }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Döndürme", style = MaterialTheme.typography.labelSmall); Spacer(Modifier.height(6.dp))
-                PillRow { Pill("Varsayılan", r.rotate < 0) { r = r.copy(rotate = -1) }; Pill("Dikey kilit", r.rotate == 0) { r = r.copy(rotate = 0) }; Pill("Otomatik", r.rotate == 1) { r = r.copy(rotate = 1) } }
+                Text(tr("Döndürme"), style = MaterialTheme.typography.labelSmall); Spacer(Modifier.height(6.dp))
+                PillRow { Pill(tr("Varsayılan"), r.rotate < 0) { r = r.copy(rotate = -1) }; Pill(tr("Dikey kilit"), r.rotate == 0) { r = r.copy(rotate = 0) }; Pill(tr("Otomatik"), r.rotate == 1) { r = r.copy(rotate = 1) } }
                 Spacer(Modifier.height(6.dp))
-                SwitchRow("Ekranı açık tut", null, r.keepOn, Icons.Rounded.WbSunny) { r = r.copy(keepOn = it) }
-                SwitchRow("Parlaklık sınırı", null, r.brightMax >= 0, Icons.Rounded.BrightnessMedium) { r = r.copy(brightMax = if (it) 180 else -1) }
-                if (r.brightMax >= 0) ValueSlider("En fazla", r.brightMax.toFloat(), 10f..255f, fmt = { "${(it * 100 / 255).roundToInt()}%" }, onChange = { r = r.copy(brightMax = it.roundToInt()) }, onDone = {})
+                SwitchRow(tr("Ekranı açık tut"), null, r.keepOn, Icons.Rounded.WbSunny) { r = r.copy(keepOn = it) }
+                SwitchRow(tr("Parlaklık sınırı"), null, r.brightMax >= 0, Icons.Rounded.BrightnessMedium) { r = r.copy(brightMax = if (it) 180 else -1) }
+                if (r.brightMax >= 0) ValueSlider(tr("En fazla"), r.brightMax.toFloat(), 10f..255f, fmt = { "${(it * 100 / 255).roundToInt()}%" }, onChange = { r = r.copy(brightMax = it.roundToInt()) }, onDone = {})
                 SwitchRow("Uygulama sesi (medya)", null, r.mediaVol >= 0, Icons.Rounded.GraphicEq) { r = r.copy(mediaVol = if (it) 50 else -1) }
                 if (r.mediaVol >= 0) ValueSlider("Ses", r.mediaVol.toFloat(), 0f..100f, fmt = { "%${it.roundToInt()}" }, onChange = { r = r.copy(mediaVol = it.roundToInt()) }, onDone = {})
             }
         },
         confirmButton = { TextButton({ onSave(r); onDismiss() }) { Text("KAYDET", color = NRed, fontFamily = Mono) } },
-        dismissButton = { TextButton({ onSave(Rule()); onDismiss() }) { Text("TEMİZLE", color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } },
+        dismissButton = { TextButton({ onSave(Rule()); onDismiss() }) { Text(tr("TEMİZLE"), color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } },
     )
 }
 

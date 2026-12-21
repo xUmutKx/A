@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("a", MODE_PRIVATE)
+        L.en = prefs.getString("lang", "en") == "en"
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         CoreService.sync(this)
         setContent {
@@ -133,48 +134,48 @@ fun Onboarding(finish: () -> Unit) {
                     0 -> {
                         IconBadge(Icons.Rounded.AutoAwesome, 72, Color.White, NRed)
                         Spacer(Modifier.height(24.dp))
-                        Text("Hoş geldin.", style = MaterialTheme.typography.displaySmall)
+                        Text(tr("Hoş geldin."), style = MaterialTheme.typography.displaySmall)
                         Spacer(Modifier.height(10.dp))
-                        Text("Good Lock'un dokuz uygulaması tek bir 1 MB'lık uygulamada: Display, Sound, Camera, QuickStar, RegiStar, Theme Park, Home Up ve Hex.",
+                        Text(tr("Good Lock'un dokuz uygulaması tek bir 1 MB'lık uygulamada: Display, Sound, Camera, QuickStar, RegiStar, Theme Park, Home Up ve Hex."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     1 -> {
                         IconBadge(Icons.Rounded.Security, 72, Color.White, if (root == false) NRed else Color.Black)
                         Spacer(Modifier.height(24.dp))
-                        Text("Root erişimi", style = MaterialTheme.typography.displaySmall)
+                        Text(tr("Root erişimi"), style = MaterialTheme.typography.displaySmall)
                         Spacer(Modifier.height(10.dp))
                         Text(when (root) {
-                            true -> "✓ Root verildi. Magisk / KernelSU / APatch hepsi çalışır."
-                            false -> "Root bulunamadı. Root yöneticinde A'ya izin ver ve tekrar dene."
-                            null -> "Kontrol ediliyor…"
+                            true -> tr("✓ Root verildi. Magisk / KernelSU / APatch hepsi çalışır.")
+                            false -> tr("Root bulunamadı. Root yöneticinde A'ya izin ver ve tekrar dene.")
+                            null -> tr("Kontrol ediliyor…")
                         }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (root == false) { Spacer(Modifier.height(16.dp)); NOutlined("Tekrar dene") { root = null } }
+                        if (root == false) { Spacer(Modifier.height(16.dp)); NOutlined(tr("Tekrar dene")) { root = null } }
                     }
                     2 -> {
                         IconBadge(Icons.Rounded.Accessibility, 72, Color.White, Color.Black)
                         Spacer(Modifier.height(24.dp))
-                        Text("Arka plan servisi", style = MaterialTheme.typography.displaySmall)
+                        Text(tr("Arka plan servisi"), style = MaterialTheme.typography.displaySmall)
                         Spacer(Modifier.height(10.dp))
-                        Text("Uygulama başına kurallar, ekran perdesi ve ses tuşuyla müzik kontrolü için erişilebilirlik servisi root ile açılır.",
+                        Text(tr("Uygulama başına kurallar, ekran perdesi ve ses tuşuyla müzik kontrolü için erişilebilirlik servisi root ile açılır."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(16.dp))
-                        NButton("Servisi aç") { su(ENABLE_A11Y) }
+                        NButton(tr("Servisi aç")) { su(ENABLE_A11Y) }
                     }
                     else -> {
                         IconBadge(Icons.Rounded.CloudDownload, 72, Color.White, NRed)
                         Spacer(Modifier.height(24.dp))
-                        Text("Samsung'dan taşı", style = MaterialTheme.typography.displaySmall)
+                        Text(tr("Samsung'dan taşı"), style = MaterialTheme.typography.displaySmall)
                         Spacer(Modifier.height(10.dp))
-                        Text("Good Lock modülleri hâlâ yüklüyse \"İçe aktar\" bölümünden tüm açık/kapalı ayarlarını okuyup yedekleyebilirsin.",
+                        Text(tr("Good Lock modülleri hâlâ yüklüyse “İçe aktar” bölümünden tüm açık/kapalı ayarlarını okuyup yedekleyebilirsin."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (step > 0) TextButton({ step-- }) { Text("GERİ", fontFamily = Mono, color = MaterialTheme.colorScheme.onSurface) }
+            if (step > 0) TextButton({ step-- }) { Text(tr("GERİ"), fontFamily = Mono, color = MaterialTheme.colorScheme.onSurface) }
             Spacer(Modifier.weight(1f))
-            NButton(if (step == 3) "Başla" else "İleri") { if (step == 3) finish() else step++ }
+            NButton(if (step == 3) tr("Başla") else tr("İleri")) { if (step == 3) finish() else step++ }
         }
     }
 }
@@ -234,11 +235,11 @@ fun Header(m: Mod, onBack: () -> Unit) {
         Box(
             Modifier.size(44.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).clickable(onClick = onBack),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Geri") }
+        ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Geri")) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(m.title.uppercase(), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
-            Text(m.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(tr(m.title).uppercase(), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+            Text(tr(m.sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         IconBadge(m.icon, 40, Color.White, NRed)
     }
@@ -269,6 +270,10 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
                         Box(Modifier.padding(top = 14.dp).size(10.dp).clip(CircleShape).background(NRed))
                     }
                     Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, cs.outline, CircleShape).clickable {
+                        L.en = !L.en; Rules.setStr(ctx, "lang", if (L.en) "en" else "tr")
+                    }, contentAlignment = Alignment.Center) { Text(if (L.en) "EN" else "TR", fontFamily = Mono, fontSize = 13.sp) }
+                    Spacer(Modifier.width(8.dp))
                     Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, cs.outline, CircleShape).clickable { setDark(!dark) }, contentAlignment = Alignment.Center) {
                         Icon(if (dark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode, "Tema")
                     }
@@ -280,21 +285,21 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(if (root == true) Color(0xFF00C853) else NRed))
                         Spacer(Modifier.width(8.dp))
-                        Text(when (root) { true -> "ROOT AKTİF"; false -> "ROOT YOK"; null -> "KONTROL…" }, color = cs.onPrimary, style = MaterialTheme.typography.labelSmall)
+                        Text(when (root) { true -> "ROOT AKTİF"; false -> tr("ROOT YOK"); null -> tr("KONTROL…") }, color = cs.onPrimary, style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.width(14.dp))
                         Box(Modifier.size(8.dp).clip(CircleShape).background(if (ctx.a11yOn()) Color(0xFF00C853) else cs.onPrimary.copy(alpha = .3f)))
                         Spacer(Modifier.width(8.dp))
-                        Text("SERVİS", color = cs.onPrimary, style = MaterialTheme.typography.labelSmall)
+                        Text(tr("SERVİS"), color = cs.onPrimary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                Label("Hızlı")
+                Label(tr("Hızlı"))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickTile(Icons.Rounded.Contrast, "Perde", curtain, Modifier.weight(1f)) { curtain = !curtain; AService.setCurtain(curtain) }
-                    QuickTile(Icons.Rounded.WbSunny, "Açık tut", keep, Modifier.weight(1f)) { keep = !keep; Rules.setFlag(ctx, "keep_on_global", keep); AService.instance?.keepOn(keep) }
+                    QuickTile(Icons.Rounded.Contrast, tr("Perde"), curtain, Modifier.weight(1f)) { curtain = !curtain; AService.setCurtain(curtain) }
+                    QuickTile(Icons.Rounded.WbSunny, tr("Açık tut"), keep, Modifier.weight(1f)) { keep = !keep; Rules.setFlag(ctx, "keep_on_global", keep); AService.instance?.keepOn(keep) }
                     QuickTile(Icons.Rounded.RestartAlt, "SysUI", false, Modifier.weight(1f)) { su("pkill -f com.android.systemui") }
-                    QuickTile(Icons.Rounded.Screenshot, "Görüntü", false, Modifier.weight(1f)) { su("sleep 1; input keyevent 120") }
+                    QuickTile(Icons.Rounded.Screenshot, tr("Görüntü"), false, Modifier.weight(1f)) { su("sleep 1; input keyevent 120") }
                 }
-                Label("Modüller")
+                Label(tr("Modüller"))
             }
         }
         itemsIndexed(MODULES) { i, m ->
@@ -316,9 +321,9 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
                     Text("%02d".format(i + 1), fontFamily = Mono, color = cs.onSurfaceVariant, fontSize = 12.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text(m.title, fontFamily = Mono, fontSize = 17.sp, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                Text(tr(m.title), fontFamily = Mono, fontSize = 17.sp, maxLines = 1, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(2.dp))
-                Text(m.sub, color = cs.onSurfaceVariant, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2)
+                Text(tr(m.sub), color = cs.onSurfaceVariant, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2)
             }
         }
     }

@@ -81,5 +81,6 @@
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
         </receiver>
+        <provider android:name=".IconProvider" android:authorities="dev.xumutkx.a.icons" android:exported="true" />
     </application>
 </manifest>

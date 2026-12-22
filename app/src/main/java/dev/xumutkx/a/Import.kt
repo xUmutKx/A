@@ -277,6 +277,8 @@ fun ImportScreen() {
                     else tr("Aktarıldı. Çakışmaması için LSPosed'da OneUIX'i kapat, sonra yeniden başlat.")
                 }
             }
+            RetireCard()
+            SysIconCard()
             Label(tr("Samsung → A"))
             NCard {
                 Text(tr("Good Lock modüllerinin kayıtlı ayarlarını root ile okur: hangi seçenek açık, hangisi kapalı. Yedekler, A'da karşılığı olanları otomatik uygular."),
@@ -286,7 +288,7 @@ fun ImportScreen() {
                 if (data != null) {
                     Spacer(Modifier.height(8.dp))
                     NOutlined(tr("Hepsini yedekle → /sdcard/A/samsung"), Modifier.fillMaxWidth()) {
-                        su(samsungBackup(data.orEmpty().filter { it.installed }.map { it.pkg to it.name }))
+                        su(fullBackupScript(data.orEmpty().filter { it.installed }.map { it.pkg }))
                     }
                     Spacer(Modifier.height(6.dp))
                     NButton((if (L.en) "Apply to A" else "A'ya aktar") + " (${mapped.size})", Modifier.fillMaxWidth()) {

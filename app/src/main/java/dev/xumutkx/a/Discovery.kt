@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -49,14 +52,14 @@ fun samsungApps(ctx: Context): List<Pair<String, String>> {
     return found.sortedBy { it.second.lowercase() }.ifEmpty { SAMSUNG_PKGS }
 }
 
-private data class ThemePkg(val pkg: String, val label: String, val active: String?)
+data class ThemePkg(val pkg: String, val label: String, val active: String?)
 
 private val THEME_KEYS = listOf(
     "current_sec_active_themepackage" to "Aktif tema", "current_sec_appicon_theme_package" to "Aktif ikon paketi",
     "current_sec_aod_theme_package" to "AOD teması",
 )
 
-private fun themePackages(ctx: Context): List<ThemePkg> {
+fun themePackages(ctx: Context): List<ThemePkg> {
     val pm = ctx.packageManager
     val active = THEME_KEYS.mapNotNull { (k, n) -> ctx.readSetting(Ns.SYSTEM, k)?.takeIf { it.isNotBlank() && it != "null" }?.let { it to n } }.toMap()
     val launcherPacks = listOf("org.adw.launcher.THEMES", "com.novalauncher.THEME", "com.gau.go.launcherex.theme")
@@ -73,7 +76,7 @@ private fun themePackages(ctx: Context): List<ThemePkg> {
 }
 
 /** Paketin APK'sındaki resimler (ikon paketinin içindekiler). */
-private fun packImages(ctx: Context, pkg: String): List<ImageBitmap> = runCatching {
+fun packImages(ctx: Context, pkg: String): List<ImageBitmap> = runCatching {
     val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
     val out = mutableListOf<ImageBitmap>()
     for (apk in listOf(ai.sourceDir) + (ai.splitSourceDirs ?: emptyArray())) java.util.zip.ZipFile(apk).use { zip ->
@@ -84,20 +87,21 @@ private fun packImages(ctx: Context, pkg: String): List<ImageBitmap> = runCatchi
             if (!(n.endsWith(".png") || n.endsWith(".webp")) || n.endsWith(".9.png")) continue
             val b: Bitmap = zip.getInputStream(e).use { BitmapFactory.decodeStream(it) } ?: continue
             // yalnızca ikon boyutunda kareye yakın olanlar
-            if (b.width in 48..600 && b.height * 10 in b.width * 8..b.width * 12) out += Bitmap.createScaledBitmap(b, 96, 96, true).asImageBitmap()
+            if (b.width in 48..600 && b.height * 10 in b.width * 8..b.width * 12) out += Bitmap.createScaledBitmap(b, minOf(b.width, 256), minOf(b.height, 256), true).asImageBitmap()
         }
     }
     out
 }.getOrDefault(emptyList())
 
 @Composable
-private fun Grid(images: List<Pair<ImageBitmap, String?>>) {
+private fun Grid(images: List<Pair<ImageBitmap, String?>>, mark: Set<Int> = emptySet(), onTap: ((Int) -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        images.chunked(6).forEach { row ->
+        images.chunked(6).forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (img, name) ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(img, name, Modifier.size(42.dp))
+                row.forEachIndexed { c, (img, name) ->
+                    val idx = r * 6 + c
+                    Column(Modifier.weight(1f).then(if (onTap != null) Modifier.clickable { onTap(idx) } else Modifier), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box { Image(img, name, Modifier.size(42.dp)); if (idx in mark) Box(Modifier.size(8.dp).align(Alignment.TopEnd).background(NRed, CircleShape)) }
                         if (name != null) Text(name, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -114,6 +118,10 @@ fun ThemeInventory() {
     val scope = rememberCoroutineScope()
     var packs by remember { mutableStateOf<List<ThemePkg>?>(null) }
     var icons by remember { mutableStateOf<List<Pair<ImageBitmap, String?>>?>(null) }
+    var iconPkgs by remember { mutableStateOf<List<String>>(emptyList()) }
+    var edit by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var overs by remember { mutableStateOf(IconStore.list(ctx).keys) }
+    var capMsg by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<String?>(null) }
     var inside by remember { mutableStateOf<List<ImageBitmap>?>(null) }
     LaunchedEffect(Unit) { packs = withContext(Dispatchers.IO) { themePackages(ctx) } }
@@ -132,17 +140,50 @@ fun ThemeInventory() {
             if (open == p.pkg) {
                 val img = inside
                 if (img == null) Hint("Kontrol ediliyor…") else if (img.isEmpty()) Hint("Bu pakette gösterilebilir ikon yok.")
-                else Grid(img.map { it to null })
+                else {
+                    Hint("İkona dokun, sonra aşağıdan değiştireceğin uygulamaya dokun.")
+                    Grid(img.map { it to null }) { i -> PackPick.pending = img[i]; capMsg = tr("Seçildi: şimdi aşağıdaki ikonlardan bir uygulamaya dokun.") }
+                }
             }
         }
         NOutlined(if (icons == null) "İkonlarımın şu anki halini göster" else "Gizle", Modifier.fillMaxWidth()) {
             if (icons != null) icons = null else scope.launch {
                 val apps = AppCache.load(ctx)
-                icons = withContext(Dispatchers.IO) {
-                    apps.take(60).mapNotNull { a -> runCatching { ctx.packageManager.getApplicationIcon(a.pkg).toBitmap(96, 96).asImageBitmap() to (a.label as String?) }.getOrNull() }
+                val rows = withContext(Dispatchers.IO) {
+                    apps.mapNotNull { a -> runCatching { Triple(ctx.packageManager.getApplicationIcon(a.pkg).toBitmap(128, 128).asImageBitmap(), a.label as String?, a.pkg) }.getOrNull() }
                 }
+                iconPkgs = rows.map { it.third }
+                icons = rows.map { it.first to it.second }
             }
         }
-        icons?.let { Spacer(Modifier.height(8.dp)); Grid(it) }
+        if (icons != null) {
+            Spacer(Modifier.height(6.dp))
+            Hint("Bir ikona dokun: değiştir, efekt ver (nabız, zıplama, dönme…) ya da GIF/WebP ile hareketli yap. Kırmızı nokta: A değiştirmiş.")
+            NOutlined("Şu anki (temalı) ikonları A'ya al", Modifier.fillMaxWidth()) {
+                scope.launch {
+                    capMsg = tr("Alınıyor…")
+                    val n = withContext(Dispatchers.IO) {
+                        var k = 0
+                        val have = IconStore.list(ctx).keys
+                        iconPkgs.forEach { p -> if (p !in have) runCatching {
+                            IconStore.saveBitmap(ctx, p, ctx.packageManager.getApplicationIcon(p).toBitmap(192, 192), "none"); k++ } }
+                        k
+                    }
+                    overs = IconStore.list(ctx).keys
+                    IconStore.refreshLauncher()
+                    capMsg = tr("A'ya alındı: ") + n + tr(" ikon. Samsung ikon paketini silsen de bunlar kalır.")
+                }
+            }
+            if (overs.isNotEmpty()) NOutlined("A'nın tüm ikon değişikliklerini sıfırla (${overs.size})", Modifier.fillMaxWidth()) {
+                IconStore.clearAll(ctx); overs = emptySet(); scope.launch { IconStore.refreshLauncher() }
+            }
+            if (capMsg.isNotBlank()) Text(capMsg, style = MonoStyle, color = NRed)
+        }
+        icons?.let { l ->
+            Spacer(Modifier.height(8.dp))
+            val marks = l.indices.filter { iconPkgs.getOrNull(it) in overs }.toSet()
+            Grid(l, marks) { i -> iconPkgs.getOrNull(i)?.let { edit = it to (l[i].second ?: it) } }
+        }
+        edit?.let { (p, n) -> IconEditDialog(p, n, { edit = null }, { overs = IconStore.list(ctx).keys }) }
     }
 }

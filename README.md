@@ -205,3 +205,8 @@ Bu özellikler Good Lock uygulamasının kendi içinde çalışmıyor. Samsung'u
 ## Build
 
 `main`'e her push → GitHub Actions → `assembleRelease` (R8 + kaynak küçültme) → **Releases** ve çalıştırma sayfasında **Artifacts**.
+
+## İkon editörü (Theme Park + Hex One Themer tarzı)
+- Import → Tema/ikon paketi → bir ikona dokun: galeriden (PNG/WebP/GIF), ikon paketinden, videodan hareketli ikon; şekil (daire, squircle, altıgen, kalkan…), plaka rengi/gradyan, çerçeve, 3B derinlik, boyut, hareket efekti.
+- Sistem ikonları (durum çubuğu `stat_sys_*`, Ayarlar `sec_ic_settings_*`) kaynak adıyla değiştirilir; sistem bölümüne yazılmaz, LSPosed hook ile (soft-root uyumlu).
+- Samsung modüllerini kaldırmadan önce: "Şu anki ikonları A'ya al" + "Tam yedek".

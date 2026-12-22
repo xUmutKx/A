@@ -1,5 +1,9 @@
 package dev.xumutkx.a
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -426,22 +430,18 @@ fun RegiScreen() {
         var sens by remember { mutableStateOf(Rules.str(ctx, "backtap_sens", "2")) }
         Spacer(Modifier.height(6.dp))
         PillRow { listOf("1" to tr("Düşük"), "2" to tr("Orta"), "3" to tr("Yüksek")).forEach { (k, n) -> Pill(n, sens == k) { sens = k; Rules.setStr(ctx, "backtap_sens", k) } } }
-        listOf("backtap_double" to tr("Çift dokunma"), "backtap_triple" to tr("Üçlü dokunma")).forEach { (key, label) ->
+        listOf("backtap_double" to "Çift dokunma", "backtap_triple" to "Üçlü dokunma").forEach { (key, label) ->
             var cur by remember { mutableStateOf(Rules.str(ctx, key, "")) }
-            Spacer(Modifier.height(12.dp))
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(6.dp))
-            PillRow {
-                Pill(tr("Kapalı"), cur.isBlank(), icon = Icons.Rounded.Block) { cur = ""; Rules.setStr(ctx, key, "") }
-                ACTIONS.filter { !it.danger }.forEach { a -> Pill(a.name, cur == a.cmd, icon = cmdIcon(a.cmd)) { cur = a.cmd; Rules.setStr(ctx, key, a.cmd) } }
+            var pick by remember { mutableStateOf(false) }
+            val act = ACTIONS.firstOrNull { it.cmd == cur }
+            SettingRow(label, tr(act?.name ?: "Kapalı"), act?.let { cmdIcon(it.cmd) } ?: Icons.Rounded.Block, onClick = { pick = true }) {
+                Icon(Icons.Rounded.ChevronRight, null)
             }
+            if (pick) ActionPick(label, cur, { pick = false }) { cur = it; Rules.setStr(ctx, key, it); pick = false }
         }
     }
 
     SideKeySection()
-
-    Label(tr("Aksiyonlar"))
-    NCard { PillRow { ACTIONS.filter { !it.danger }.forEach { a -> Pill(a.name, icon = cmdIcon(a.cmd)) { su(a.cmd) } } } }
 
     Label(tr("Hareketler · tuşlar"))
     NCard {
@@ -454,6 +454,24 @@ fun RegiScreen() {
     }
 }
 
+@Composable
+fun ActionPick(title: String, current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text(tr(title), fontFamily = Mono) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                (listOf("" to "Kapalı") + ACTIONS.filter { !it.danger }.map { it.cmd to it.name }).forEach { (cmd, name) ->
+                    Row(Modifier.fillMaxWidth().clickable { onPick(cmd) }.padding(vertical = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Icon(if (cmd.isBlank()) Icons.Rounded.Block else cmdIcon(cmd), null, Modifier.size(20.dp), tint = if (cmd == current) NRed else MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.width(14.dp))
+                        Text(tr(name), color = if (cmd == current) NRed else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(tr("VAZGEÇ"), color = NRed, fontFamily = Mono) } })
+}
+
 // ───────────────────────── BATTERY ─────────────────────────
 @Composable
 fun BatteryScreen() {
@@ -462,7 +480,19 @@ fun BatteryScreen() {
     val q = rememberSu(quiet = true) { info = it.out }
     LaunchedEffect(Unit) { q("dumpsys battery | grep -E 'level|temperature|voltage|status|health'") }
     Label(tr("Durum"))
-    NCard { Text(info.ifBlank { "…" }, style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    NCard {
+        val lines = info.trim().lines()
+        val head = lines.takeWhile { "ACTION_BATTERY_CHANGED" !in it }
+        val log = lines.drop(head.size)
+        Text(head.joinToString("\n") { it.trim() }.ifBlank { "…" }, style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (log.isNotEmpty()) {
+            var open by remember { mutableStateOf(false) }
+            Spacer(Modifier.height(8.dp))
+            Text(log.asReversed().joinToString("\n") { it.trim() }, maxLines = if (open) Int.MAX_VALUE else 5,
+                overflow = TextOverflow.Ellipsis, style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Pill(tr(if (open) "Daralt" else "Günlüğün tamamı"), open) { open = !open }
+        }
+    }
     Label(tr("Şarj (Samsung)"))
     NCard {
         SettingSwitch(tr("Pili koru (%85 sınırı)"), Ns.GLOBAL, "protect_battery", icon = Icons.Rounded.BatterySaver)

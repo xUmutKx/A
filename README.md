@@ -213,3 +213,9 @@ Bu özellikler Good Lock uygulamasının kendi içinde çalışmıyor. Samsung'u
 
 ## DexKit hook'ları (LSPosed)
 Arama kaydı (+ menüde seçeneği), son aramalarda konum, video 3x/4x, Galaxy Store reklam/sekme, Bixby uyandırma sözü ve cihazda işleme. Kapsamda ilgili uygulamaları işaretleyip yeniden başlat.
+
+## New in this build
+- Volume panel redone: media + ring by default, expandable; three looks, RGB/glow edge, vector icons, exact live preview.
+- One UI power menu preview with drag to reorder.
+- Material You colors (seed, style, saturation, pitch black), reversible.
+- Back-Tap picks actions from a list; battery log is collapsed; sections reopen at the top.

@@ -209,15 +209,13 @@ fun PowerMenuScreen() {
     fun label(n: String) = SEC_ACTIONS.firstOrNull { it.first == n }?.second ?: n
     NCard {
         Hint(tr("Yan tuşa uzun basınca açılan Samsung menüsü. Düğmeleri ekle, çıkar, sırala."))
-        PowerGrid(order.map { label(it) }, order.map(::iconFor))
+        OneUiPower(order, ::label, ::iconFor) { fromUix = false; save(it) }
+        Hint("Düğmeyi basılı tutup sürükleyerek yerini değiştir.")
         if (fromUix && !on) Hint("Bu düzen OneUIX'ten okundu. Aşağıdaki anahtarı açarsan A devralır ve OneUIX'teki kapatılır.")
         SwitchRow("Güç menüsünü değiştir", null, on, Icons.Rounded.PowerSettingsNew) { on = it; save(order); prefs.edit().putBoolean("pm_custom", it).apply(); uixOff("pm_custom"); Restart.need("pm_custom") }
         if (on) {
-            ReorderList(order, ::save) { n ->
-                Icon(iconFor(n), null, Modifier.size(18.dp)); Spacer(Modifier.width(10.dp))
-                Text(tr(label(n)), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton({ if (order.size > 1) save(order - n) }) { Icon(Icons.Rounded.Close, tr("Kaldır"), tint = NRed) }
-            }
+            Text(tr("Kaldırmak için dokun, eklemek için + olana dokun."), style = MaterialTheme.typography.bodySmall)
+            PillRow { order.forEach { n -> Pill("− " + tr(label(n)), selected = true, icon = iconFor(n)) { if (order.size > 1) save(order - n) } } }
             Spacer(Modifier.height(8.dp))
             PillRow { SEC_ACTIONS.filter { it.first !in order }.forEach { (n, l) -> Pill("+ " + tr(l), icon = iconFor(n)) { save(order + n) } } }
             Spacer(Modifier.height(8.dp))
@@ -238,20 +236,14 @@ fun VolumePanelScreen() {
     fun set(k: String, v: String) { Rules.setStr(ctx, k, v); rev++ }
     Label("Önizleme")
     NCard {
-        Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF1B2226))) {
-            Row(
-                Modifier.align(if (s.left) Alignment.CenterStart else Alignment.CenterEnd).padding(8.dp)
-                    .height(s.height.coerceAtMost(240).dp).clip(RoundedCornerShape(s.radius.dp)).background(Color.Black.copy(alpha = s.alpha)).padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                s.streams.forEachIndexed { i, _ ->
-                    val level by animateFloatAsState(listOf(.7f, .45f, .55f, .3f)[i], label = "v")
-                    Box(Modifier.width(s.width.dp).fillMaxHeight().clip(RoundedCornerShape((s.radius - 8).coerceAtLeast(4).dp)).background(Color.White.copy(.14f))) {
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(Color(s.color).copy(alpha = s.alpha)))
-                    }
-                }
-            }
+        val levels = remember { mutableMapOf<Int, Float>() }
+        Box(Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF1B2226)),
+            contentAlignment = if (s.left) Alignment.CenterStart else Alignment.CenterEnd) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                { c -> VolumeBars(c, s, { levels[it] ?: listOf(.7f, .45f, .55f, .3f, .6f)[it % 5] }, { st, l -> levels[st] = l }) },
+                Modifier.padding(8.dp)) { v -> v.style = s; v.requestLayout(); v.invalidate() }
         }
+        Hint("Çubukları sürükle; alttaki oka dokununca diğer sesler açılır.")
     }
     Label("A ses paneli")
     NCard {
@@ -263,12 +255,20 @@ fun VolumePanelScreen() {
             Pill("Sol", s.left) { set("vp_side", "left") }
             Pill("Sağ", !s.left) { set("vp_side", "right") }
         }
-        ValueSlider("Dikey konum", s.y, 0.05f..0.7f, fmt = { "${(it * 100).roundToInt()}%" }, onChange = {}) { set("vp_y", "$it") }
+        ValueSlider("Dikey konum", s.y, 0.05f..0.6f, fmt = { "${(it * 100).roundToInt()}%" }, onChange = {}) { set("vp_y", "$it") }
         ValueSlider("Çubuk genişliği", s.width.toFloat(), 24f..72f, fmt = { "${it.roundToInt()} dp" }, onChange = {}) { set("vp_w", "${it.roundToInt()}") }
         ValueSlider("Yükseklik", s.height.toFloat(), 140f..360f, fmt = { "${it.roundToInt()} dp" }, onChange = {}) { set("vp_h", "${it.roundToInt()}") }
         ValueSlider("Köşe yuvarlaklığı", s.radius.toFloat(), 0f..40f, fmt = { "${it.roundToInt()}" }, onChange = {}) { set("vp_r", "${it.roundToInt()}") }
         ValueSlider("Saydamlık", s.alpha, 0.3f..1f, fmt = { "${(it * 100).roundToInt()}%" }, onChange = {}) { set("vp_alpha", "$it") }
         ValueSlider("Kapanma süresi", s.timeout.toFloat(), 1f..8f, steps = 6, fmt = { "${it.roundToInt()} s" }, onChange = {}) { set("vp_timeout", "${it.roundToInt()}") }
+        Text(tr("Görünüm"), style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(6.dp))
+        PillRow { VpStyle.LOOKS.forEach { (k, n) -> Pill(n, s.look == k) { set("vp_look", k) } } }
+        Spacer(Modifier.height(10.dp))
+        Text(tr("Animasyon"), style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(6.dp))
+        PillRow { VpStyle.ANIMS.forEach { (k, n) -> Pill(n, s.anim == k) { set("vp_anim", k) } } }
+        Spacer(Modifier.height(10.dp))
         Text(tr("Renk"), style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(6.dp))
         PillRow {
@@ -278,8 +278,8 @@ fun VolumePanelScreen() {
                     .clickable { set("vp_color", c) })
             }
         }
-        listOf("vp_ring" to "Zil çubuğu", "vp_notif" to "Bildirim çubuğu", "vp_alarm" to "Alarm çubuğu").forEach { (k, t) ->
-            var v by remember { mutableStateOf(Rules.flag(ctx, k, k == "vp_ring")) }
+        listOf("vp_notif" to "Açılınca: bildirim", "vp_system" to "Açılınca: sistem", "vp_alarm" to "Açılınca: alarm").forEach { (k, t) ->
+            var v by remember { mutableStateOf(Rules.flag(ctx, k, true)) }
             SwitchRow(t, null, v, Icons.Rounded.BarChart) { v = it; Rules.setFlag(ctx, k, it); rev++ }
         }
         NButton("Paneli dene", Modifier.fillMaxWidth()) { AService.instance?.showPanel() ?: su(ENABLE_A11Y) }

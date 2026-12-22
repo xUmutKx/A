@@ -26,7 +26,7 @@ fun SysIconCard() {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SYS_ICONS.forEach { (g, l) ->
             Spacer(Modifier.height(8.dp)); Text(tr(g), style = MaterialTheme.typography.labelSmall)
-            PillRow { l.forEach { n -> Pill((if ("res.$n" in set) "● " else "") + n.removePrefix("sec_").removePrefix("stat_sys_")) { edit = "res.$n" } } }
+            PillRow { l.forEach { n -> Pill(n.removePrefix("sec_").removePrefix("stat_sys_"), "res.$n" in set) { edit = "res.$n" } } }
         }
         val all by produceState(emptyList<String>()) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -34,7 +34,7 @@ fun SysIconCard() {
             }
         }
         OutlinedTextField(name, { name = it.trim() }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text(tr("Başka kaynak adı (stat_sys_…)")) }, singleLine = true, colors = nFieldColors(), textStyle = MonoStyle)
-        if (name.length >= 3) PillRow { all.filter { name in it }.take(24).forEach { n -> Pill((if ("res.$n" in set) "● " else "") + n) { edit = "res.$n" } } }
+        if (name.length >= 3) PillRow { all.filter { name in it }.take(24).forEach { n -> Pill(n, "res.$n" in set) { edit = "res.$n" } } }
         if (all.isNotEmpty()) Text("SystemUI · ${all.size} " + tr("ikon adı, aramak için 3 harf yaz"), style = MonoStyle)
         if (name.isNotBlank()) NButton("Düzenle", Modifier.fillMaxWidth().padding(top = 6.dp)) { edit = "res.$name" }
         val used = set.filter { it.startsWith("res.") }

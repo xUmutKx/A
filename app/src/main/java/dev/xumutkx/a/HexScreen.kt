@@ -191,14 +191,14 @@ fun HexScreen(standalone: Boolean = true) {
     }
 
     val all = names
-    if (standalone) { QsIconSection(); SysIconCard() }
+    if (standalone) { MaterialYouCard(); QsIconSection(); SysIconCard() }
     Label("Önizleme")
     HexPreview(picked) { open = it }
     Spacer(Modifier.height(10.dp))
     NCard {
         Hint("Önizlemede bir parçaya dokun, rengini seç, sonra telefona uygula. 15 sn içinde “Koru” demezsen geri alınır.")
         if (all == null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NRed)
-        else Text("SystemUI · ${all.size} " + tr("renk bulundu") + " $error", style = MonoStyle)
+        else Text("SystemUI · ${all.size} " + tr("renk bulundu") + " $error" + (if (all.isEmpty()) "\n" + ResNames.lastError else ""), style = MonoStyle)
         if (open.isNotBlank() && !open.startsWith("#")) AREAS.firstOrNull { it.id == open }?.let { a ->
             Text(tr(a.name) + " · " + targets(a.id).size + " " + tr("renk bulundu"))
             Picker(a.id)

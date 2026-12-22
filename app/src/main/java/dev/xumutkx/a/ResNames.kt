@@ -3,7 +3,6 @@ package dev.xumutkx.a
 import android.content.Context
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.zip.ZipFile
 
 /**
  * Bir paketin kaynak adlarını resources.arsc'den doğrudan okur (tür → adlar). Kimlik tahmini yapmaz;
@@ -11,34 +10,70 @@ import java.util.zip.ZipFile
  */
 object ResNames {
     private val cache = HashMap<String, Map<String, List<String>>>()
+    @Volatile var lastError = ""
 
     fun of(ctx: Context, pkg: String, type: String): List<String> = synchronized(cache) {
-        cache.getOrPut(pkg) {
-            val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
-            val out = HashMap<String, LinkedHashSet<String>>()
-            (listOf(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).forEach { apk ->
-                runCatching {
-                    ZipFile(apk).use { z ->
-                        val e = z.getEntry("resources.arsc") ?: return@use
-                        parse(ByteBuffer.wrap(z.getInputStream(e).readBytes()).order(ByteOrder.LITTLE_ENDIAN), out)
-                    }
-                }
-            }
-            out.mapValues { it.value.toList() }
-        }[type].orEmpty()
+        val hit = cache[pkg]?.get(type)
+        if (!hit.isNullOrEmpty()) return hit
+        lastError = ""
+        val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
+        val out = HashMap<String, LinkedHashSet<String>>()
+        (listOf(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).forEach { apk ->
+            try { map(java.io.File(apk))?.let { parse(it, out) } }
+            catch (t: Throwable) { lastError = "${t.javaClass.simpleName}: ${t.message}" }
+        }
+        val m = out.mapValues { it.value.toList() }
+        cache[pkg] = m
+        if (m[type].isNullOrEmpty() && lastError.isBlank()) lastError = "arsc: ${out.keys} (${ai.sourceDir})"
+        m[type].orEmpty()
     }
 
-    private fun pool(b: ByteBuffer, at: Int): List<String> {
+    /**
+     * APK içindeki resources.arsc'yi belleğe kopyalamadan eşle (SystemUI'ınki onlarca MB; kopyalamak yığını taşırır).
+     * Android 11+ arsc'yi sıkıştırmadan saklamayı zorunlu tutar; sıkıştırılmışsa açılır.
+     */
+    fun map(apk: java.io.File): ByteBuffer? = java.io.RandomAccessFile(apk, "r").use { f ->
+        val tail = ByteArray(minOf(f.length(), 65557L).toInt())
+        f.seek(f.length() - tail.size); f.readFully(tail)
+        val t = ByteBuffer.wrap(tail).order(ByteOrder.LITTLE_ENDIAN)
+        var e = tail.size - 22
+        while (e >= 0 && t.getInt(e) != 0x06054b50) e--
+        if (e < 0) return null
+        val count = t.getShort(e + 10).toInt() and 0xffff
+        val cdSize = t.getInt(e + 12); val cdAt = t.getInt(e + 16).toLong() and 0xffffffffL
+        val cd = ByteArray(cdSize); f.seek(cdAt); f.readFully(cd)
+        val c = ByteBuffer.wrap(cd).order(ByteOrder.LITTLE_ENDIAN)
+        var p = 0
+        repeat(count) {
+            val method = c.getShort(p + 10).toInt()
+            val csize = c.getInt(p + 20).toLong() and 0xffffffffL
+            val nl = c.getShort(p + 28).toInt() and 0xffff
+            val skip = 46 + nl + (c.getShort(p + 30).toInt() and 0xffff) + (c.getShort(p + 32).toInt() and 0xffff)
+            val local = c.getInt(p + 42).toLong() and 0xffffffffL
+            if (String(cd, p + 46, nl) == "resources.arsc") {
+                val h = ByteArray(30); f.seek(local); f.readFully(h)
+                val hb = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN)
+                val data = local + 30 + (hb.getShort(26).toInt() and 0xffff) + (hb.getShort(28).toInt() and 0xffff)
+                return if (method == 0) f.channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, data, csize).order(ByteOrder.LITTLE_ENDIAN)
+                else java.util.zip.ZipFile(apk).use { z -> ByteBuffer.wrap(z.getInputStream(z.getEntry("resources.arsc")).readBytes()).order(ByteOrder.LITTLE_ENDIAN) }
+            }
+            p += skip
+        }
+        null
+    }
+
+    private fun pool(b: ByteBuffer, at: Int): (Int) -> String? {
         val head = b.getShort(at + 2).toInt() and 0xffff
         val count = b.getInt(at + 8)
         val utf8 = b.getInt(at + 16) and 0x100 != 0
         val start = at + b.getInt(at + 20)
-        return List(count) { i ->
+        return get@{ i ->
+            if (i < 0 || i >= count) return@get null
             var p = start + b.getInt(at + head + i * 4)
             fun len8(): Int { var v = b.get(p++).toInt() and 0xff; if (v and 0x80 != 0) v = ((v and 0x7f) shl 8) or (b.get(p++).toInt() and 0xff); return v }
             if (utf8) {
                 len8(); val n = len8()
-                String(ByteArray(n) { b.get(p + it) }, Charsets.UTF_8)
+                String(ByteArray(n) { b.get(p + it) }, Charsets.UTF_8) as String?
             } else {
                 var n = b.getShort(p).toInt() and 0xffff; p += 2
                 if (n and 0x8000 != 0) { n = ((n and 0x7fff) shl 16) or (b.getShort(p).toInt() and 0xffff); p += 2 }
@@ -60,7 +95,7 @@ object ResNames {
                     val cs = b.getInt(c + 4)
                     if (cs <= 0) break
                     if (b.getShort(c).toInt() == 0x0201) { // tür tablosu
-                        val type = types.getOrNull((b.get(c + 8).toInt() and 0xff) - 1)
+                        val type = types((b.get(c + 8).toInt() and 0xff) - 1)
                         val flags = b.get(c + 9).toInt()
                         val n = b.getInt(c + 12)
                         val entries = c + b.getInt(c + 16)
@@ -77,7 +112,7 @@ object ResNames {
                                 val e = entries + off
                                 val ef = b.getShort(e + 2).toInt()
                                 val key = if (ef and 8 != 0) b.getShort(e).toInt() and 0xffff else b.getInt(e + 4) // kompakt giriş
-                                keys.getOrNull(key)?.let { set.add(it) }
+                                keys(key)?.let { set.add(it) }
                             }
                         }
                     }

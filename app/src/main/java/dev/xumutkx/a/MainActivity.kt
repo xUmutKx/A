@@ -262,6 +262,7 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
 
 @Composable
 fun Page(key: String, content: @Composable ColumnScope.() -> Unit) {
+    DisposableEffect(key) { onDispose { Kept.pos.remove(key) } } // bölümden çıkıp girince en baştan
     Column(Modifier.fillMaxSize().verticalScroll(rememberKeptScroll(key)).padding(horizontal = 16.dp)) {
         content()
         Spacer(Modifier.navigationBarsPadding().height(48.dp))

@@ -64,7 +64,8 @@ val PANIC_CMD = "settings delete global policy_control; wm size reset; wm densit
     "settings delete secure icon_blacklist; settings put secure reduce_bright_colors_activated 0; " +
     "j=\$(settings get secure multistar_setting_json_repository); if [ \"\$j\" != null ] && [ -n \"\$j\" ]; then " +
     "settings put secure multistar_setting_json_repository \"\$(echo \"\$j\" | sed -E 's/\"(autoHideStatusBar|autoHideNavigationBar|forceImmersiveMode)\":true/\"\\1\":false/g')\"; fi; " +
-    "for o in \$(cmd overlay list | grep -o 'com.android.shell:AHex_[A-Za-z0-9_]*'); do cmd overlay disable --user current \$o; done; true"
+    "for o in \$(cmd overlay list | grep -o 'com.android.shell:AHex_[A-Za-z0-9_]*'); do cmd overlay disable --user current \$o; done; " +
+    "for o in \$(cmd overlay list | grep -o 'com.android.shell:AMy_[A-Za-z0-9_]*'); do cmd overlay disable --user current \$o; done; true"
 
 /** One UI'ın arayüz parçalarını (panel, launcher, ayarlar) yeniden başlatır. */
 const val REFRESH_ONEUI = "am force-stop com.sec.android.app.launcher; am force-stop com.google.android.apps.nexuslauncher; " +

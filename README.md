@@ -1,10 +1,77 @@
-# A
+<div align="center">
 
-Samsung Good Lock ailesinin (Display Assistant, Sound Assistant, Camera Assistant, QuickStar, RegiStar, Theme Park, Home Up, Good Lock, Hex One Themer) yerine geçen **tek, ~1.3 MB'lık root uygulaması**. Material 3, siyah / beyaz, Nothing tarzı, kırmızı vurgu.
+# A •
 
-Samsung kodu içermez. Good Lock modüllerinin hangi sistem API'sini ve ayarı kullandığı çözümlendi, aynı API'ler A'nın kendi koduyla çağrılıyor. Samsung'a özel API'ler için A, kendi APK'sını `app_process` ile root olarak çalıştıran bir köprü (`RootMain`) kullanır: `SemSoundAssistantManager`, `SemWindowManager`, `CameraSettingProvider`.
+**Samsung Good Lock ailesinin yerine tek root uygulaması**
 
-> ⚠️ Samsung köprüsü özellikleri cihazda henüz test edilmedi. Hata çıkarsa ekrandaki kırmızı hata metnini issue olarak aç.
+~2 MB · Material 3 · AMOLED siyah / beyaz · Nothing tarzı · İngilizce + Türkçe
+
+[**⬇ Son sürümü indir**](../../releases/latest)
+
+<img src="docs/screenshots/home.png" width="300" alt="Ana ekran">
+
+</div>
+
+Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, Home Up, MultiStar, NavStar, Guardians, Routines+, Hex One Themer ve OneUIX'in işlerini tek yerde toplar. Samsung kodu içermez; aynı sistem API'leri ve ayarları A'nın kendi koduyla çağrılır.
+
+> ⚠️ Özelliklerin çoğu cihazda tek tek doğrulanmadı. Çalışmayan bir şey görürsen uygulamadaki **Kendini test et** çıktısıyla issue aç.
+
+## Ekran görüntüleri
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/screenshots/material-you.png" alt="Material You · hazır temalar"><br><sub>Material You · hazır temalar</sub></td>
+<td width="33%" align="center"><img src="docs/screenshots/hex-icons.png" alt="Hex Themer · panel ikonları"><br><sub>Hex Themer · panel ikonları</sub></td>
+<td width="33%" align="center"><img src="docs/screenshots/quickstar.png" alt="QuickStar · durum çubuğu"><br><sub>QuickStar · durum çubuğu</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="docs/screenshots/sound.png" alt="Sound · adım ve ekolayzır"><br><sub>Sound · adım ve ekolayzır</sub></td>
+<td width="33%" align="center"><img src="docs/screenshots/notifications.png" alt="Uygulama başına bildirim gruplama"><br><sub>Uygulama başına bildirim gruplama</sub></td>
+<td width="33%" align="center"><img src="docs/screenshots/import.png" alt="Samsung ayarlarını içe aktar"><br><sub>Samsung ayarlarını içe aktar</sub></td>
+</tr>
+</table>
+
+**Her ayarın canlı önizlemesi var** — satıra dokun, önce / sonra gör:
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/screenshots/preview-multisound.png" alt="Multi sound"><br><sub>Multi sound</sub></td>
+<td width="33%" align="center"><img src="docs/screenshots/preview-power-key.png" alt="Güç tuşuyla arama kapatma"><br><sub>Güç tuşuyla arama kapatma</sub></td>
+<td width="33%" align="center"><img src="docs/screenshots/preview-gesture-bar.png" alt="Hareket çubuğu"><br><sub>Hareket çubuğu</sub></td>
+</tr>
+</table>
+
+<sub>Görüntüler Galaxy S23 (SM-S911B, Android 16) üzerinden; bazı ekranlar sonraki sürümlerde biraz değişmiş olabilir.</sub>
+
+## Özellikler
+
+| Bölüm | Neler yapar |
+|---|---|
+| **İçe aktar** | Good Lock modüllerinin ayarlarını okur, yedekler, A'ya uygular; ikon paketlerini gösterir |
+| **Display** | Hz, DPI, çözünürlük, ekran perdesi, ekstra karartma, zaman aşımı, animasyon hızı |
+| **Uygulama kuralları** | Uygulama başına Hz, ses, parlaklık, zaman aşımı, açık tutma |
+| **App volume** | Her uygulamaya ayrı ses (Samsung) |
+| **Sound** | Ses adımları, ekolayzır, bas, surround, mono, denge, multi sound, tuşla müzik |
+| **Camera** | Deklanşör sesi, HAL3, lens bilgisi, Samsung Kamera'nın gizli ayarları |
+| **QuickStar** | Durum çubuğu ikonlarını gizleme, saniyeli saat, pil yüzdesi, ağ hızı, panel ayarları |
+| **RegiStar** | Arkaya çift / üçlü dokunma, yan tuş, hareketler |
+| **Theme** | Overlay yöneticisi, yazı boyutu, ikon editörü, animasyonlu ikon, ikon paketi |
+| **Material You** | 10 stil, hazır ve kayıtlı temalar, 3 renk (RGB/HEX), her rengi tek tek değiştirme, simsiyah, canlı önizleme |
+| **Hex Themer** | Panel, ses, güç, kilit ekranı renkleri; hızlı panel ve sistem ikonları |
+| **Home Up** | Uygulama dondurma, gezinme hareketleri, arka planı temizleme |
+| **Battery** | Pil koruma, hızlı şarj, güç tasarrufu, pil bilgisi |
+| **Guardians** | Isıl eşik, ısınınca kısıtlar, bellek modu ve temizleme |
+| **MultiStar · NavStar** | Her uygulamada çoklu pencere, gezinme çubuğu, geri hareketi hassasiyeti |
+| **Bildirim grupları** | Seçtiğin uygulamaların bildirimleri ayrı ayrı |
+| **Ses paneli** | Kendi panelin: 2 çubuk + genişletme, 3 görünüm, RGB / parıltı kenar |
+| **İkon · panel dizilimi** | Hızlı panel kutucukları ve durum çubuğu ikon sırası |
+| **Kilit ekranı** | AOD, operatör adı, acil arama düğmesi |
+| **Güç menüsü** | Düğme ekle, çıkar, sürükleyip sırala; Recovery / Download |
+| **LSPosed** | One UI hook'ları (arama kaydı, video 3x/4x, FLAG_SECURE ve daha fazlası) |
+| **Yedek · geri dön** | Sistem ayarlarının anlık görüntüsü |
+| **Routines+** | Saat / uygulama / şarj tetikli makrolar, Samsung rutinlerini görüntüleme |
+| **Kendini test et** | Her modülün durumunu raporlar |
+| **Root Shell** | Ana ekranda sol üstteki **A**'ya basılı tut |
 
 ## Kurulum
 
@@ -26,9 +93,10 @@ Samsung kodu içermez. Good Lock modüllerinin hangi sistem API'sini ve ayarı k
 
 **One UI dışı cihazlar:** AOSP tabanlı ayarlar (Hz, DPI, ikon gizleme, Monet, overlay, hareketler) Pixel, Xiaomi ve OnePlus'ta da çalışır. "(Samsung)" etiketli anahtarlar yalnızca One UI'da etki eder.
 
-## Özellik tablosu
+<details>
+<summary><b>Ayrıntılı karşılaştırma ve LSPosed hook listesi</b></summary>
 
-✅ = A'da var · 🟡 = kısmen · 🔒 = Samsung'un SystemUI / Launcher / Kamera eklentisine bağlı, root tek başına yetmez (LSPosed modülü gerekir)
+✅ = A'da var · 🟡 = kısmen · 🔒 = Samsung eklentisine bağlı, root tek başına yetmez
 
 ### Display Assistant
 | Özellik | A |
@@ -93,7 +161,7 @@ Samsung kodu içermez. Good Lock modüllerinin hangi sistem API'sini ve ayarı k
 ### Theme Park + Hex One Themer
 | Özellik | A |
 |---|---|
-| Monet sistem paleti (12 renk, 8 stil) | ✅ AOSP. One UI'da 🟡 |
+| Material You paleti (10 stil, ayrı modül) | ✅ One UI'da 🟡 |
 | Overlay yöneticisi (tüm RRO'ları aç/kapat) | ✅ |
 | Yazı boyutu, koyu/açık mod | ✅ |
 | Tema APK'sı üretme (ikon, panel, klavye, Hex renk paketleri) | 🔒 Samsung Themes servisi |
@@ -135,7 +203,7 @@ A aynı zamanda bir LSPosed modülü (Xposed API 82). LSPosed Manager → Modül
 | Launcher + DexKit | kısayol rozeti · Tümünü kapat · uygulama araması · dock alt boşluğu · Kamera gizli menüler / sıcaklık kısıtı · Health Monitor ülke · Samsung Health Keşfet · fotoğraf düzenleme filigranı · Smart Manager CN resmi durum |
 
 > DexKit ile hedefler uygulama sürümüne göre bulunup önbelleğe alınır; `libdexkit.so` yalnızca arm64.
-> Henüz yok: Arama (kayıt/konum), Galaxy Store, Video, Bixby hook'ları · Launcher'da son uygulamalarda bellek ve 3 satırlı ızgara · QS çubuk gizleme / hızlı QS sayısı / ses-parlaklık çubuğu · Galeri'de paylaşılan albümleri gizleme · eSIM adaptör düzeltmesi.
+> Arama, Galaxy Store, Video ve Bixby hook'ları aşağıdaki DexKit bölümünde. Henüz yok: Launcher'da son uygulamalarda bellek ve 3 satırlı ızgara · QS çubuk gizleme / hızlı QS sayısı / ses-parlaklık çubuğu · Galeri'de paylaşılan albümleri gizleme · eSIM adaptör düzeltmesi.
 
 ### Thermal Guardian · Memory Guardian
 | Özellik | A |
@@ -168,7 +236,7 @@ A aynı zamanda bir LSPosed modülü (Xposed API 82). LSPosed Manager → Modül
 | Bildirim gruplamayı **uygulama başına** kapatma (varsayılan: hepsi gruplu) | ✅ LSPosed |
 | İkon düzeni: hızlı ayar kutucukları · durum çubuğu ikon sırası | ✅ / LSPosed |
 | Güç menüsü: A menüsü ve Samsung menüsünde ekle / çıkar / sırala | ✅ / LSPosed |
-| A'nın kendi ses paneli (konum, boyut, renk) | ✅ erişilebilirlik servisi |
+| A'nın kendi ses paneli (görünüm, RGB kenar, konum, boyut, renk) | ✅ erişilebilirlik servisi |
 | Kilit ekranı ayarları · Hex renkleri (fabricated overlay, Android 14+) | 🟡 One UI renklerin yalnızca bir kısmını buradan alır |
 | OneUIX'te açık ayarları görüp A'ya aktarma | 🟡 aktardıktan sonra OneUIX'i kapat |
 | Samsung Rutinler'deki rutinleri görme | 🟡 salt okunur |
@@ -202,10 +270,6 @@ Bu özellikler Good Lock uygulamasının kendi içinde çalışmıyor. Samsung'u
 1. **Samsung modülünü yüklü tutup ayarlarını A'dan yönetmek.** İçe aktar bölümü bunun ilk adımı.
 2. **Özellik başına LSPosed modülü.** SystemUI veya Kamera sınıflarına hook atılır. Her biri ayrı geliştirme ve cihazda test gerektiriyor.
 
-## Build
-
-`main`'e her push → GitHub Actions → `assembleRelease` (R8 + kaynak küçültme) → **Releases** ve çalıştırma sayfasında **Artifacts**.
-
 ## İkon editörü (Theme Park + Hex One Themer tarzı)
 - Import → Tema/ikon paketi → bir ikona dokun: galeriden (PNG/WebP/GIF), ikon paketinden, videodan hareketli ikon; şekil (daire, squircle, altıgen, kalkan…), plaka rengi/gradyan, çerçeve, 3B derinlik, boyut, hareket efekti.
 - Sistem ikonları (durum çubuğu `stat_sys_*`, Ayarlar `sec_ic_settings_*`) kaynak adıyla değiştirilir; sistem bölümüne yazılmaz, LSPosed hook ile (soft-root uyumlu).
@@ -214,14 +278,16 @@ Bu özellikler Good Lock uygulamasının kendi içinde çalışmıyor. Samsung'u
 ## DexKit hook'ları (LSPosed)
 Arama kaydı (+ menüde seçeneği), son aramalarda konum, video 3x/4x, Galaxy Store reklam/sekme, Bixby uyandırma sözü ve cihazda işleme. Kapsamda ilgili uygulamaları işaretleyip yeniden başlat.
 
-## New in this build
-- Volume panel redone: media + ring by default, expandable; three looks, RGB/glow edge, vector icons, exact live preview.
-- One UI power menu preview with drag to reorder.
-- Material You colors (seed, style, saturation, pitch black), reversible.
-- Back-Tap picks actions from a list; battery log is collapsed; sections reopen at the top.
+</details>
 
-## Material You
-Own module: 10 styles with live palettes, wallpaper/basic/custom seeds, secondary and tertiary colors, saturation and lightness, pitch black, tinted text, per-shade editing, presets and saved themes. Reversible.
-Color math: Google's material-color-utilities (Apache 2.0), vendored under `app/src/main/java`. Feature set inspired by ColorBlendr.
-- Black & white presets, per-role color editing (tap the preview), pinned preview, RGB sliders.
-- Root shell: long-press the "A" title on the home screen.
+## Güvenlik
+
+Riskli ayarlar 15 sn içinde onaylanmazsa geri döner. Ana ekrandaki **Kurtar** kutucuğu çubukları, çözünürlüğü, gizli ikonları ve renkleri sıfırlar. İlk açılışta sistem ayarlarının yedeği `/sdcard/A/snapshots` içine alınır. `/system`'a hiçbir şey yazılmaz.
+
+## Build
+
+`main`'e her push → GitHub Actions → `assembleRelease` → **Releases**.
+
+## Teşekkür
+
+[OneUIX](https://github.com/SoClear/OneUIX) (hook hedefleri), [material-color-utilities](https://github.com/material-foundation/material-color-utilities) (Apache 2.0, renk hesapları), ColorBlendr (özellik fikirleri), [DexKit](https://github.com/LuckyPray/DexKit).

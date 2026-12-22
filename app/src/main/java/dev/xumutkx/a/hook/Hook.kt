@@ -51,9 +51,32 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
             "com.sec.android.app.sbrowser" -> browser(lp.classLoader)
             "com.samsung.android.app.watchmanager" -> watchManager(lp.classLoader)
             "com.sec.android.app.launcher" -> launcher(lp.classLoader)
-            "com.samsung.android.dialer", "com.samsung.android.incallui", "com.samsung.android.app.telephonyui" -> if (on("call_rec")) safe("call_rec") {
-                cscString(lp.classLoader, { it == "CscFeature_VoiceCall_ConfigRecording" }) { "RecordingAllowed" }
+            "com.samsung.android.dialer", "com.samsung.android.incallui", "com.samsung.android.app.telephonyui" -> {
+                if (on("call_rec")) safe("call_rec") {
+                    cscString(lp.classLoader, { it == "CscFeature_VoiceCall_ConfigRecording" }) { if (on("call_rec_menu")) "RecordingAllowedByMenu" else "RecordingAllowed" }
+                    XposedBridge.log("A[call_rec]: aktif ${lp.packageName}")
+                }
+                if (lp.packageName == "com.samsung.android.dialer") {
+                    if (on("call_cn_style")) safe("call_cn_style") {
+                        XposedHelpers.findAndHookMethod("com.samsung.android.dialtacts.util.CscFeatureUtil", lp.classLoader, "isOpStyleCHNImpl", XC_MethodReplacement.returnConstant(true))
+                    }
+                    safe("dex") { DexHooks.apply(lp.packageName, lp.classLoader) { on(it) } }
+                }
             }
+            "com.samsung.android.bixby.agent", "com.samsung.android.bixby.wakeup" -> {
+                if (on("bixby_offline") && lp.packageName.endsWith("agent")) safe("bixby_offline") {
+                    XposedHelpers.findAndHookMethod("android.app.SharedPreferencesImpl", lp.classLoader, "getString", String::class.java, String::class.java, object : XC_MethodHook() {
+                        override fun afterHookedMethod(p: MethodHookParam) {
+                            if (p.args[0] != "pref_key_on_device_config_cache") return
+                            val model = android.os.Build.MODEL.ifBlank { return }
+                            val old = (p.result ?: p.args[1]) as? String ?: ""
+                            if (model !in old.split(',')) p.result = if (old.isBlank()) model else "$old,$model"
+                        }
+                    })
+                }
+                safe("dex") { DexHooks.apply(lp.packageName, lp.classLoader) { on(it) } }
+            }
+            "com.samsung.android.video", "com.sec.android.app.samsungapps" -> safe("dex") { DexHooks.apply(lp.packageName, lp.classLoader) { on(it) } }
             "com.sec.android.app.camera", "com.samsung.android.shealthmonitor", "com.sec.android.app.shealth",
             "com.sec.android.mimage.photoretouching", "com.samsung.android.sm_cn" -> safe("dex") { DexHooks.apply(lp.packageName, lp.classLoader) { on(it) } }
         }

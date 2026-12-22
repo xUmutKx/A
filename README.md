@@ -210,3 +210,6 @@ Bu özellikler Good Lock uygulamasının kendi içinde çalışmıyor. Samsung'u
 - Import → Tema/ikon paketi → bir ikona dokun: galeriden (PNG/WebP/GIF), ikon paketinden, videodan hareketli ikon; şekil (daire, squircle, altıgen, kalkan…), plaka rengi/gradyan, çerçeve, 3B derinlik, boyut, hareket efekti.
 - Sistem ikonları (durum çubuğu `stat_sys_*`, Ayarlar `sec_ic_settings_*`) kaynak adıyla değiştirilir; sistem bölümüne yazılmaz, LSPosed hook ile (soft-root uyumlu).
 - Samsung modüllerini kaldırmadan önce: "Şu anki ikonları A'ya al" + "Tam yedek".
+
+## DexKit hook'ları (LSPosed)
+Arama kaydı (+ menüde seçeneği), son aramalarda konum, video 3x/4x, Galaxy Store reklam/sekme, Bixby uyandırma sözü ve cihazda işleme. Kapsamda ilgili uygulamaları işaretleyip yeniden başlat.

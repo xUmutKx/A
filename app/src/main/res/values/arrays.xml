@@ -28,5 +28,9 @@
         <item>com.sec.android.app.shealth</item>
         <item>com.sec.android.mimage.photoretouching</item>
         <item>com.samsung.android.sm_cn</item>
+        <item>com.samsung.android.video</item>
+        <item>com.sec.android.app.samsungapps</item>
+        <item>com.samsung.android.bixby.agent</item>
+        <item>com.samsung.android.bixby.wakeup</item>
     </string-array>
 </resources>

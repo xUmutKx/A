@@ -111,6 +111,15 @@ val HOOK_GROUPS = listOf(
     ),
     "Uygulamalar" to listOf(
         HookItem("call_rec", "Arama kaydını etkinleştir", "Telefon uygulamasında kayıt düğmesi. LSPosed kapsamında Telefon ve Arama uygulamalarını işaretle", Icons.Rounded.Mic),
+        HookItem("call_rec_menu", "Arama kaydı: düğme yerine menüde", null, Icons.Rounded.MoreVert),
+        HookItem("call_cn_style", "Telefon: Çin tarzı arama ekranı seçenekleri", null, Icons.Rounded.Phone),
+        HookItem("dex_call_geo", "Son aramalarda numara konumu", null, Icons.Rounded.LocationOn),
+        HookItem("dex_video_speed", "Video oynatıcı: 3x ve 4x hız", null, Icons.Rounded.Speed),
+        HookItem("dex_store_ads", "Galaxy Store: reklam ve açılır pencereleri engelle", null, Icons.Rounded.Block),
+        HookItem("dex_store_tabs", "Galaxy Store: Keşfet ve Avantajlar sekmelerini gizle", null, Icons.Rounded.VisibilityOff),
+        HookItem("dex_bixby_wake", "Bixby: özel uyandırma sözü", null, Icons.Rounded.RecordVoiceOver),
+        HookItem("dex_bixby_bypass", "Bixby: uyandırma sözü kısıtlarını kaldır", null, Icons.Rounded.LockOpen),
+        HookItem("bixby_offline", "Bixby: cihazda işlemeyi aç", null, Icons.Rounded.CloudOff),
         HookItem("app_dual_all", "Dual Messenger: tüm uygulamalar", null, Icons.Rounded.ContentCopy),
         HookItem("app_theme_trial", "Tema denemeleri hiç bitmesin", null, Icons.Rounded.Palette),
         HookItem("app_notes_all", "Samsung Notes: tüm AI özellikleri", null, Icons.Rounded.EditNote),
@@ -195,6 +204,7 @@ fun LsposedScreen() {
             Pill("Tüm hook'ları kapat") { askOff = true }
         }
     }
+    CallRecCard()
     OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 12.dp), placeholder = { Text(tr("Hook ara…")) }, singleLine = true,
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
         trailingIcon = { if (q.isNotEmpty()) IconButton({ q = "" }) { Icon(Icons.Rounded.Close, null) } },

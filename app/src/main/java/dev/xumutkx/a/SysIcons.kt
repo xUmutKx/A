@@ -28,7 +28,14 @@ fun SysIconCard() {
             Spacer(Modifier.height(8.dp)); Text(tr(g), style = MaterialTheme.typography.labelSmall)
             PillRow { l.forEach { n -> Pill((if ("res.$n" in set) "● " else "") + n.removePrefix("sec_").removePrefix("stat_sys_")) { edit = "res.$n" } } }
         }
+        val all by produceState(emptyList<String>()) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ResNames.of(ctx, "com.android.systemui", "drawable").filter { it.contains("stat_sys") || it.startsWith("qs_tile") || it.contains("battery") } }.getOrDefault(emptyList())
+            }
+        }
         OutlinedTextField(name, { name = it.trim() }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text(tr("Başka kaynak adı (stat_sys_…)")) }, singleLine = true, colors = nFieldColors(), textStyle = MonoStyle)
+        if (name.length >= 3) PillRow { all.filter { name in it }.take(24).forEach { n -> Pill((if ("res.$n" in set) "● " else "") + n) { edit = "res.$n" } } }
+        if (all.isNotEmpty()) Text("SystemUI · ${all.size} " + tr("ikon adı, aramak için 3 harf yaz"), style = MonoStyle)
         if (name.isNotBlank()) NButton("Düzenle", Modifier.fillMaxWidth().padding(top = 6.dp)) { edit = "res.$name" }
         val used = set.filter { it.startsWith("res.") }
         if (used.isNotEmpty()) NButton("Sistem ikonlarını sıfırla (${used.size})", Modifier.fillMaxWidth().padding(top = 6.dp)) { used.forEach { IconStore.clear(ctx, it) }; ver++; kotlinx.coroutines.GlobalScope.launch { Root.exec(REFRESH_ONEUI) } }

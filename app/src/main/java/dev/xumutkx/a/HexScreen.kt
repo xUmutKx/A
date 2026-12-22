@@ -1,7 +1,6 @@
 package dev.xumutkx.a
 
 import android.content.Context
-import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -118,27 +117,8 @@ private fun HexPreview(picked: Map<String, String>, onTap: (String) -> Unit) {
 
 private var cache: List<String>? = null
 
-/** SystemUI'ın bu telefondaki bütün renk adları (tahmin yok, doğrudan paketten sayılır). */
-private fun colorNames(ctx: Context): List<String> = cache ?: run {
-    val res: Resources = ctx.createPackageContext(SUI, 0).resources
-    val out = mutableListOf<String>()
-    for (type in 1..0x40) {
-        val first = 0x7f000000 or (type shl 16)
-        var miss = 0
-        var i = 0
-        var isColor: Boolean? = null
-        while (miss < 64 && i < 0xffff && isColor != false) {
-            try {
-                val id = first + i
-                if (isColor == null) isColor = res.getResourceTypeName(id) == "color"
-                if (isColor == true) out += res.getResourceEntryName(id)
-                miss = 0
-            } catch (_: Resources.NotFoundException) { miss++ }
-            i++
-        }
-    }
-    out.also { cache = it }
-}
+/** SystemUI'ın bu telefondaki bütün renk adları (resources.arsc'den). */
+private fun colorNames(ctx: Context): List<String> = cache ?: ResNames.of(ctx, SUI, "color").also { if (it.isNotEmpty()) cache = it }
 
 private fun applyCmd(id: String, names: List<String>, hex: String) = names.mapIndexed { i, r ->
     "cmd overlay fabricate --target $SUI --name AHex_${id}_$i $SUI:color/$r 0x1c 0x${if (hex.length == 8) hex else "ff$hex"} && cmd overlay enable --user current com.android.shell:AHex_${id}_$i && echo OK"
@@ -211,7 +191,7 @@ fun HexScreen(standalone: Boolean = true) {
     }
 
     val all = names
-    if (standalone) QsIconSection()
+    if (standalone) { QsIconSection(); SysIconCard() }
     Label("Önizleme")
     HexPreview(picked) { open = it }
     Spacer(Modifier.height(10.dp))

@@ -44,7 +44,7 @@ val HOOK_INPUTS: Map<String, List<HookField>> = mapOf(
     "sui_batt_scale" to listOf(HookField("batt_sx", "Genişlik %", "100"), HookField("batt_sy", "Yükseklik %", "100")),
     "sui_clock_scale" to listOf(HookField("clock_scale", "Boyut %", "100")),
     "sui_clock_fmt" to listOf(HookField("clock_fmt", "Kalıp (örn. HH:mm:ss)", "HH:mm")),
-    "sui_notif_max" to listOf(HookField("notif_max", "Simge sayısı", "4")),
+    "sui_notif_max" to listOf(HookField("notif_max", "Simge sayısı", "20")),
     "sui_ongoing_media" to listOf(HookField("ongoing_pkgs", "Paket adları (virgülle)", "", false)),
     "app_nfc_filter" to listOf(HookField("nfc_mode", "Mod: 1=listedekini engelle, 2=sadece listedekine izin", "1"), HookField("nfc_cards", "Kart UID'leri (HEX, virgülle)", "", false)),
     "app_br_country" to listOf(HookField("br_country", "Ülke kodu", "US")),
@@ -173,8 +173,18 @@ fun HookRow(h: HookItem, prefs: SharedPreferences, onToggle: (Boolean) -> Unit =
     }
 }
 
+private val APP_PREFIX = listOf(
+    "call_" to "Telefon", "dex_call" to "Telefon", "lau_" to "Launcher", "dex_cam" to "Kamera", "dex_healthmon" to "Health Monitor",
+    "dex_shealth" to "Samsung Health", "dex_retouch" to "Fotoğraf düzenleme", "dex_smcn" to "Smart Manager", "app_msg" to "Mesajlar",
+    "app_myfiles" to "Dosyalarım", "app_nfc" to "NFC", "app_weather" to "Hava durumu", "app_calendar" to "Takvim", "app_mdec" to "Diğer cihazlar",
+    "app_sketch" to "SketchBook", "app_spen" to "S Pen", "app_gallery" to "Galeri", "app_br" to "Tarayıcı", "app_watch" to "Watch",
+    "dex_store" to "Galaxy Store", "dex_bixby" to "Bixby", "bixby_" to "Bixby", "dex_video" to "Video", "app_dual" to "Dual Messenger",
+    "app_theme" to "Tema", "app_notes" to "Samsung Notes",
+)
+private fun appOf(key: String) = APP_PREFIX.firstOrNull { key.startsWith(it.first) }?.second ?: "Diğer"
+
 /** Yalnızca saat ya da Çin yazılımı olanların işine yarayanlar: ayrı, kapalı bölümde. */
-private val NICHE = setOf("app_watch_region", "app_watch_gms", "app_weather_cn", "dex_smcn_official", "app_calendar_holiday", "app_mdec_cn", "fcm_unlimit")
+@Suppress("unused") private val NICHE = setOf("app_watch_region", "app_watch_gms", "app_weather_cn", "dex_smcn_official", "app_calendar_holiday", "app_mdec_cn", "fcm_unlimit")
 
 @Composable
 fun LsposedScreen() {
@@ -188,6 +198,13 @@ fun LsposedScreen() {
     var niche by rememberSaveable { mutableStateOf(false) }
     var askOff by remember { mutableStateOf(false) }
     val count = remember(rev) { HOOK_GROUPS.sumOf { g -> g.second.count { prefs.getBoolean(it.key, false) } } }
+    OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 12.dp), placeholder = { Text(tr("Hook ara…")) }, singleLine = true,
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+        trailingIcon = { if (q.isNotEmpty()) IconButton({ q = "" }) { Icon(Icons.Rounded.Close, null) } },
+        colors = nFieldColors(), shape = RoundedCornerShape(22.dp))
+    Row(Modifier.padding(top = 10.dp)) { Pill(tr("Açık olanlar") + " ($count)", onlyOn) { onlyOn = !onlyOn } }
+    fun matches(h: HookItem) = (!onlyOn || prefs.getBoolean(h.key, false)) && (q.isBlank() || listOf(h.title, tr(h.title), h.sub ?: "", tr(h.sub ?: ""),
+        INFO[h.title]?.tr ?: "", INFO[h.title]?.en ?: "").any { it.contains(q.trim(), ignoreCase = true) })
     Label("Durum")
     NCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -204,33 +221,25 @@ fun LsposedScreen() {
             Pill("Tüm hook'ları kapat") { askOff = true }
         }
     }
-    CallRecCard()
-    OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(top = 12.dp), placeholder = { Text(tr("Hook ara…")) }, singleLine = true,
-        leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = { if (q.isNotEmpty()) IconButton({ q = "" }) { Icon(Icons.Rounded.Close, null) } },
-        colors = nFieldColors(), shape = RoundedCornerShape(22.dp))
-    Row(Modifier.padding(top = 10.dp)) { Pill(tr("Açık olanlar") + " ($count)", onlyOn) { onlyOn = !onlyOn } }
-    fun matches(h: HookItem) = (!onlyOn || prefs.getBoolean(h.key, false)) && (q.isBlank() || listOf(h.title, tr(h.title), h.sub ?: "", tr(h.sub ?: ""),
-        INFO[h.title]?.tr ?: "", INFO[h.title]?.en ?: "").any { it.contains(q.trim(), ignoreCase = true) })
     var found = 0
-    HOOK_GROUPS.forEach { (group, items) ->
-        val shown = remember(q, onlyOn, L.en) { items.filter { it.key !in NICHE && matches(it) } }
+    var openApps by rememberSaveable { mutableStateOf("") }
+    val sections = remember { HOOK_GROUPS.flatMap { (g, l) -> l.map { (if (g == "Uygulamalar") appOf(it.key) else g) to it } }.groupBy({ it.first }, { it.second }) }
+    Label("Uygulamaya göre")
+    sections.forEach { (app, items) ->
+        val shown = items.filter { matches(it) || (q.isNotBlank() && app.contains(q, true)) }
         if (shown.isNotEmpty()) {
             found += shown.size
-            Label(group)
-            NCard { shown.forEach { h -> key(h.key, rev) { HookRow(h, prefs) { rev++ } } } }
-        }
-    }
-    val extra = remember(q, onlyOn, L.en) { HOOK_GROUPS.flatMap { it.second }.filter { it.key in NICHE && matches(it) } }
-    if (extra.isNotEmpty()) {
-        found += extra.size
-        val open = niche || q.isNotBlank() || onlyOn
-        Label("Saat · Çin modeli")
-        NCard {
-            SettingRow("Çoğu telefonda gerekmeyenler", null, Icons.Rounded.Watch, onClick = { niche = !niche }) {
-                Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+            val open = q.isNotBlank() || onlyOn || app in openApps.split('|')
+            val onCount = remember(rev, UixSync.rev, openApps) { items.count { prefs.getBoolean(it.key, false) } }
+            NCard {
+                SettingRow(app, "$onCount / ${items.size}", Icons.Rounded.Apps, onClick = {
+                    val l = openApps.split('|').filter { it.isNotEmpty() }
+                    openApps = (if (app in l) l - app else l + app).joinToString("|")
+                }) { Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null) }
+                if (open) shown.forEach { h -> key(h.key, rev) { HookRow(h, prefs) { rev++ } } }
             }
-            if (open) extra.forEach { h -> key(h.key, rev) { HookRow(h, prefs) { rev++ } } }
+            if (open && app == "Telefon") CallRecCard()
+            Spacer(Modifier.height(8.dp))
         }
     }
     if (found == 0) Hint("Sonuç yok")

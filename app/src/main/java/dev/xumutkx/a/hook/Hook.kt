@@ -52,6 +52,7 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
             "com.samsung.android.app.watchmanager" -> watchManager(lp.classLoader)
             "com.sec.android.app.launcher" -> launcher(lp.classLoader)
             "com.samsung.android.dialer", "com.samsung.android.incallui", "com.samsung.android.app.telephonyui" -> {
+                XposedBridge.log("A[load]: ${lp.packageName} call_rec=${on("call_rec")}")
                 if (on("call_rec")) safe("call_rec") {
                     cscString(lp.classLoader, { it == "CscFeature_VoiceCall_ConfigRecording" }) { if (on("call_rec_menu")) "RecordingAllowedByMenu" else "RecordingAllowed" }
                     XposedBridge.log("A[call_rec]: aktif ${lp.packageName}")
@@ -339,12 +340,17 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
             })
         }
         if (on("sui_batt_nosign")) safe("sui_batt_nosign") {
-            val app = android.app.AndroidAppHelper.currentApplication()
-            val sdk = android.os.Build.VERSION.SDK_INT
-            val name = "status_bar_settings_" + (if (sdk == 34) "uniform_" else "") + "battery_meter_format"
-            val id = app?.resources?.getIdentifier(name, "string", sui) ?: 0
-            if (id != 0) XposedHelpers.findAndHookMethod(android.content.res.Resources::class.java, "getString", Int::class.javaPrimitiveType, object : XC_MethodHook() {
-                override fun beforeHookedMethod(p: MethodHookParam) { if (p.args[0] == id) p.result = "%d" }
+            // Application yükleme anında henüz yok: kimliği ilk çağrıda kaynak adından tanı
+            val hit = android.util.SparseBooleanArray()
+            XposedBridge.hookAllMethods(android.content.res.Resources::class.java, "getString", object : XC_MethodHook() {
+                override fun afterHookedMethod(p: MethodHookParam) {
+                    val id = p.args[0] as? Int ?: return
+                    val match = synchronized(hit) {
+                        if (hit.indexOfKey(id) < 0) hit.put(id, runCatching { (p.thisObject as android.content.res.Resources).getResourceEntryName(id).contains("battery_meter_format") }.getOrDefault(false))
+                        hit.get(id)
+                    }
+                    if (match) p.result = ((p.args.getOrNull(1) as? Array<*>)?.firstOrNull())?.toString() ?: "%d"
+                }
             })
         }
         if (on("sui_clock_sec")) safe("sui_clock_sec") {
@@ -428,11 +434,18 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
             val c = cls("$sui.statusbar.phone.NotificationIconContainer")
             val over = XposedBridge.hookAllMethods(c, "shouldForceOverflow", object : XC_MethodHook() {
                 // sınır her imzada son Int parametresi
-                override fun beforeHookedMethod(p: MethodHookParam) { val i = p.args.lastIndex; if (p.args[i] is Int) p.args[i] = int("notif_max", 4) }
+                override fun beforeHookedMethod(p: MethodHookParam) { val i = p.args.lastIndex; if (p.args[i] is Int) p.args[i] = int("notif_max", 20) }
             }).size
             XposedBridge.hookAllMethods(c, "initResources", object : XC_MethodHook() {
                 override fun afterHookedMethod(p: MethodHookParam) { runCatching { XposedHelpers.setIntField(p.thisObject, "mMaxStaticIcons", Int.MAX_VALUE) } }
             })
+            // One UI'ın kendi "3 simge" sınırı: hesaplamadan hemen önce tüm Max*Icons alanlarını yaz
+            val maxFields = c.declaredFields.filter { it.type == Int::class.javaPrimitiveType && Regex("max\\w*icons", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }
+            maxFields.forEach { it.isAccessible = true }
+            for (n in listOf("calculateIconXTranslations", "onMeasure")) XposedBridge.hookAllMethods(c, n, object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) { val v = int("notif_max", 20); maxFields.forEach { runCatching { it.setInt(p.thisObject, v) } } }
+            })
+            XposedBridge.log("A[notif]: alanlar=${maxFields.joinToString { it.name }}")
             // yeni One UI: simge sayısı konteynerden önce view model'de de kısılıyor
             val vm = runCatching {
                 XposedBridge.hookAllConstructors(cls("$sui.statusbar.notification.icon.ui.viewmodel.NotificationIconContainerStatusBarViewModel"),
@@ -440,10 +453,9 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
                         override fun afterHookedMethod(p: MethodHookParam) { runCatching { XposedHelpers.setIntField(p.thisObject, "maxIcons", Int.MAX_VALUE) } }
                     }).size
             }.getOrDefault(0)
-            XposedBridge.log("A-hook sui_notif_max=${int("notif_max", 4)} overflow=$over viewmodel=$vm")
+            XposedBridge.log("A-hook sui_notif_max=${int("notif_max", 20)} overflow=$over viewmodel=$vm")
         }
-        if (on("sui_notif_color")) safe("sui_notif_color") {
-            val app = android.app.AndroidAppHelper.currentApplication()
+        if (on("sui_notif_color")) onApp("sui_notif_color") { app ->
             val cid = app.resources.getIdentifier("notificationIcons", "id", sui)
             val sid = app.resources.getIdentifier("status_bar_icon_size", "dimen", sui)
             if (cid != 0 && sid != 0) XposedBridge.hookAllMethods(cls("$sui.statusbar.StatusBarIconView"), "getIcon", object : XC_MethodHook() {
@@ -586,6 +598,18 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
                 c.declaredMethods.filter { it.name == n }.forEach { runCatching { XposedBridge.hookMethod(it, XC_MethodReplacement.returnConstant(true)) } }
             }
         }
+    }
+
+    /** Application oluştuktan sonra çalıştır (handleLoadPackage anında henüz yoktur). */
+    private fun onApp(name: String, block: (android.app.Application) -> Unit) {
+        XposedBridge.hookAllMethods(android.app.Application::class.java, "attach", object : XC_MethodHook() {
+            var done = false
+            override fun afterHookedMethod(p: MethodHookParam) {
+                if (done) return
+                done = true
+                safe(name) { block(p.thisObject as android.app.Application) }
+            }
+        })
     }
 
     private fun myFiles() {

@@ -46,7 +46,9 @@ object DexHooks {
         return r
     }
 
-    private fun Context.method(sig: String) = DexMethod(sig).getMethodInstance(classLoader)
+    /** DexKit bazen kurucu (<init>) döndürür; o zaman Constructor olarak çöz. */
+    private fun Context.method(sig: String): java.lang.reflect.Member =
+        DexMethod(sig).let { if (it.name == "<init>") it.getConstructorInstance(classLoader) else it.getMethodInstance(classLoader) }
 
     private var attached = false
 
@@ -162,7 +164,7 @@ object DexHooks {
         } ?: return
         fun field(c: String, n: String) = ctx.classLoader.loadClass(c).getDeclaredField(n).apply { isAccessible = true }
         val geo = field(sig[1], sig[2]); val sub = field(sig[3], sig[4])
-        val target = ctx.method(sig[0])
+        val target = ctx.method(sig[0]) as java.lang.reflect.Method
         val cb = object : XC_MethodHook() {
             override fun afterHookedMethod(p: MethodHookParam) {
                 runCatching {

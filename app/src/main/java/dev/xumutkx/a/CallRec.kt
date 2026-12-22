@@ -30,7 +30,7 @@ fun CallRecCard() {
         }
         NOutlined(tr("Kontrol et"), Modifier.fillMaxWidth().padding(top = 6.dp)) {
             scope.launch {
-                val r = Root.exec("grep -rhE 'A\\[(call_rec|dex)' /data/adb/lspd/log/ 2>/dev/null | tail -n 8")
+                val r = Root.exec("grep -rhE 'A\\[(load|call_rec|dex)' /data/adb/lspd/log/ 2>/dev/null | tail -n 8")
                 out = r.out.trim().ifBlank { none }
             }
         }

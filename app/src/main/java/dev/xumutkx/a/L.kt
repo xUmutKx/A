@@ -689,6 +689,19 @@ private val EN: Map<String, String> = hashMapOf(
     "Modül durumu" to "Module status",
     "SystemUI'ı yeniden başlat" to "Restart SystemUI",
     "Panel renkleri (Hex)" to "Panel colors (Hex)",
+    "Saat rengi" to "Clock color",
+    "Tarih rengi" to "Date color",
+    "Parlaklık dolgusu" to "Brightness fill",
+    "Parlaklık arka planı" to "Brightness background",
+    "Açık kutucuk simgesi" to "Active tile icon",
+    "Kapalı kutucuk simgesi" to "Inactive tile icon",
+    "Kutucuk yazısı" to "Tile label",
+    "Bildirim yazısı" to "Notification text",
+    "Ses simgesi" to "Volume icon",
+    "Bu parçayı sıfırla" to "Reset this part",
+    "Önizlemede bir parçaya dokun, rengini seç, sonra telefona uygula. 15 sn içinde “Koru” demezsen geri alınır." to "Tap a part in the preview, pick its color, then apply to the phone. Reverts unless you tap Keep within 15 s.",
+    "Telefona uygula" to "Apply to phone",
+    "Bu telefonda yok" to "Not on this phone",
 )
 
 /** Kaynakta İngilizce yazılmış metinlerin Türkçesi. */

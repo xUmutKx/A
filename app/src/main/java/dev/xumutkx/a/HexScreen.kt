@@ -191,7 +191,7 @@ fun HexScreen(standalone: Boolean = true) {
     }
 
     val all = names
-    if (standalone) { MaterialYouCard(); QsIconSection(); SysIconCard() }
+    if (standalone) { QsIconSection(); SysIconCard() }
     Label("Önizleme")
     HexPreview(picked) { open = it }
     Spacer(Modifier.height(10.dp))

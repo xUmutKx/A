@@ -37,7 +37,6 @@ val SEEDS = listOf(
     "000000", "FFFFFF", "D71921", "FF6D00", "FFC400", "00C853",
     "00B8D4", "2962FF", "6200EA", "C51162", "795548", "607D8B",
 )
-val STYLES = listOf("TONAL_SPOT", "VIBRANT", "EXPRESSIVE", "SPRITZ", "RAINBOW", "FRUIT_SALAD", "MONOCHROMATIC", "NEUTRAL")
 
 data class Overlay(val pkg: String, val target: String, val enabled: Boolean)
 
@@ -46,8 +45,6 @@ fun ThemeScreen() {
     val ctx = LocalContext.current
     val su = rememberSu()
     val scope = rememberCoroutineScope()
-    var seed by remember { mutableStateOf("D71921") }
-    var style by remember { mutableStateOf("TONAL_SPOT") }
     var overlays by remember { mutableStateOf<List<Overlay>>(emptyList()) }
     var q by rememberSaveable { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -74,31 +71,6 @@ fun ThemeScreen() {
 
     LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("theme"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
-            Label(tr("Monet · sistem paleti"))
-            NCard {
-                PillRow {
-                    SEEDS.forEach { c ->
-                        val col = Color(("FF$c").toLong(16))
-                        Box(
-                            Modifier.size(38.dp).clip(CircleShape).background(col)
-                                .border(if (seed == c) 3.dp else 1.dp, if (seed == c) NRed else MaterialTheme.colorScheme.outline, CircleShape)
-                                .clickable { seed = c }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                PillRow { STYLES.forEach { s -> Pill(s.lowercase().replace('_', ' '), style == s) { style = s } } }
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NButton(tr("Uygula"), Modifier.weight(1f)) {
-                        val json = """{"android.theme.customization.system_palette":"$seed","android.theme.customization.accent_color":"$seed","android.theme.customization.theme_style":"$style","android.theme.customization.color_source":"preset"}"""
-                        su(put(Ns.SECURE, "theme_customization_overlay_packages", json))
-                    }
-                    NOutlined(tr("Duvar kâğıdı"), Modifier.weight(1f)) { su(del(Ns.SECURE, "theme_customization_overlay_packages")) }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(tr("AOSP/Pixel tabanlı ROM'larda çalışır. One UI için overlay listesinden tema paketlerini aç."),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             HexSection()
             ThemeInventory()
             AppIconSection()

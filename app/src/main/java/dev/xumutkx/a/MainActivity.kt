@@ -54,6 +54,7 @@ val MODULES = listOf(
     Mod("quick", "QuickStar", "Durum çubuğu · saat · paneller", Icons.Rounded.Tune),
     Mod("regi", "RegiStar", "Back‑Tap · güç menüsü · tuşlar", Icons.Rounded.TouchApp),
     Mod("theme", "Theme", "Monet · overlay · yazı", Icons.Rounded.Palette),
+    Mod("matyou", "Material You", "Renk paleti · stiller · hazır temalar", Icons.Rounded.Colorize),
     Mod("hex", "Hex Themer", "Panel · ses · güç · kilit renkleri", Icons.Rounded.ColorLens),
     Mod("apps", "Home Up", "Dondur · hareketler · görev", Icons.Rounded.Apps),
     Mod("battery", "Battery", "Koruma · hızlı şarj", Icons.Rounded.BatteryChargingFull),
@@ -235,6 +236,7 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
                         "quick" -> Page(s) { QuickScreen() }
                         "regi" -> Page(s) { RegiScreen() }
                         "theme" -> ThemeScreen()
+                        "matyou" -> Page(s) { MaterialYouScreen() }
                         "apps" -> AppsScreen()
                         "battery" -> Page(s) { BatteryScreen() }
                         "shell" -> ShellScreen()

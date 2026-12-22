@@ -219,3 +219,7 @@ Arama kaydı (+ menüde seçeneği), son aramalarda konum, video 3x/4x, Galaxy S
 - One UI power menu preview with drag to reorder.
 - Material You colors (seed, style, saturation, pitch black), reversible.
 - Back-Tap picks actions from a list; battery log is collapsed; sections reopen at the top.
+
+## Material You
+Own module: 10 styles with live palettes, wallpaper/basic/custom seeds, secondary and tertiary colors, saturation and lightness, pitch black, tinted text, per-shade editing, presets and saved themes. Reversible.
+Color math: Google's material-color-utilities (Apache 2.0), vendored under `app/src/main/java`. Feature set inspired by ColorBlendr.

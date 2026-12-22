@@ -70,7 +70,7 @@ private fun colorNames(ctx: Context): List<String> = cache ?: run {
 }
 
 private fun applyCmd(id: String, names: List<String>, hex: String) = names.mapIndexed { i, r ->
-    "cmd overlay fabricate --target $SUI --name AHex_${id}_$i $SUI:color/$r 0x1c 0xff$hex && cmd overlay enable --user current com.android.shell:AHex_${id}_$i && echo OK"
+    "cmd overlay fabricate --target $SUI --name AHex_${id}_$i $SUI:color/$r 0x1c 0x${if (hex.length == 8) hex else "ff$hex"} && cmd overlay enable --user current com.android.shell:AHex_${id}_$i && echo OK"
 }.joinToString("; ") + "; true"
 
 private fun revertCmd(id: String, n: Int) = (0 until n).joinToString("; ") { "cmd overlay disable --user current com.android.shell:AHex_${id}_$it" } + "; true"
@@ -87,6 +87,7 @@ fun HexScreen() {
     var msg by remember { mutableStateOf("") }
     var q by remember { mutableStateOf("") }
     var custom by remember { mutableStateOf("") }
+    var alpha by remember { mutableStateOf(255) }
     LaunchedEffect(Unit) {
         names = withContext(Dispatchers.IO) { runCatching { colorNames(ctx) }.onFailure { error = it.message ?: it.javaClass.simpleName }.getOrDefault(emptyList()) }
     }
@@ -95,7 +96,7 @@ fun HexScreen() {
         msg = tr("Uygulanıyor…")
         val targets = list.take(MAX)
         Root.exec(revertCmd(id, MAX))
-        val r = Root.exec(applyCmd(id, targets, hex))
+        val r = Root.exec(applyCmd(id, targets, "%02X".format(alpha) + hex))
         val n = r.out.lines().count { it == "OK" }
         msg = tr("Uygulanan renk") + ": $n/${targets.size}" + if (n == 0) "\n" + r.err.take(200) else ""
         if (n > 0) Guard.risky("true", revertCmd(id, targets.size))
@@ -103,6 +104,11 @@ fun HexScreen() {
 
     @Composable
     fun Swatches(onPick: (String) -> Unit) {
+        PillRow {
+            listOf(255 to "100%", 191 to "75%", 128 to "50%", 64 to "25%").forEach { (v, t) ->
+                Pill(t, selected = alpha == v, icon = Icons.Rounded.Opacity) { alpha = v }
+            }
+        }
         PillRow {
             COLORS.forEach { c ->
                 Box(Modifier.size(36.dp).clip(CircleShape).background(Color(("FF$c").toLong(16)))

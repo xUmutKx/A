@@ -51,6 +51,7 @@ fun CheckScreen() {
     }
     LaunchedEffect(Unit) { run() }
 
+    NotifTest()
     NCard {
         Hint("Hiçbir şeyi değiştirmez. Kırmızı olanın görüntüsünü ya da kopyasını gönder.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

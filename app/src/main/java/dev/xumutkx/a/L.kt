@@ -681,6 +681,14 @@ private val EN: Map<String, String> = hashMapOf(
     "LSPosed modülü" to "LSPosed module",
     "Hiçbir şeyi değiştirmez. Kırmızı olanın görüntüsünü ya da kopyasını gönder." to "Changes nothing. Send a screenshot or copy of anything red.",
     "Kopyala" to "Copy",
+    "A* için bildirim izni kapalı." to "Notification permission for A* is off.",
+    "Modül SystemUI'da bu ayarla yüklenmemiş. LSPosed'de SystemUI seçili mi bak, sonra SystemUI'ı yeniden başlat." to "The module has not loaded in SystemUI with this setting. Check SystemUI is selected in LSPosed, then restart SystemUI.",
+    "Bildirim testi" to "Notification test",
+    "Numaralı bildirim gönderir; durum çubuğunda kaç numara görüyorsan sınır odur." to "Sends numbered notifications; the numbers you see in the status bar are the limit.",
+    "Temizle" to "Clear",
+    "Modül durumu" to "Module status",
+    "SystemUI'ı yeniden başlat" to "Restart SystemUI",
+    "Panel renkleri (Hex)" to "Panel colors (Hex)",
 )
 
 /** Kaynakta İngilizce yazılmış metinlerin Türkçesi. */

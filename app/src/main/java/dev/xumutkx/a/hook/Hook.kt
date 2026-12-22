@@ -401,12 +401,21 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
         }
         if (on("sui_notif_max")) safe("sui_notif_max") {
             val c = cls("$sui.statusbar.phone.NotificationIconContainer")
-            XposedBridge.hookAllMethods(c, "shouldForceOverflow", object : XC_MethodHook() {
+            val over = XposedBridge.hookAllMethods(c, "shouldForceOverflow", object : XC_MethodHook() {
+                // sınır her imzada son Int parametresi
                 override fun beforeHookedMethod(p: MethodHookParam) { val i = p.args.lastIndex; if (p.args[i] is Int) p.args[i] = int("notif_max", 4) }
-            })
+            }).size
             XposedBridge.hookAllMethods(c, "initResources", object : XC_MethodHook() {
                 override fun afterHookedMethod(p: MethodHookParam) { runCatching { XposedHelpers.setIntField(p.thisObject, "mMaxStaticIcons", Int.MAX_VALUE) } }
             })
+            // yeni One UI: simge sayısı konteynerden önce view model'de de kısılıyor
+            val vm = runCatching {
+                XposedBridge.hookAllConstructors(cls("$sui.statusbar.notification.icon.ui.viewmodel.NotificationIconContainerStatusBarViewModel"),
+                    object : XC_MethodHook() {
+                        override fun afterHookedMethod(p: MethodHookParam) { runCatching { XposedHelpers.setIntField(p.thisObject, "maxIcons", Int.MAX_VALUE) } }
+                    }).size
+            }.getOrDefault(0)
+            XposedBridge.log("A-hook sui_notif_max=${int("notif_max", 4)} overflow=$over viewmodel=$vm")
         }
         if (on("sui_notif_color")) safe("sui_notif_color") {
             val app = android.app.AndroidAppHelper.currentApplication()

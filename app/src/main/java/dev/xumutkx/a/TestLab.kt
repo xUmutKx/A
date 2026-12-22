@@ -56,7 +56,7 @@ fun NotifTest() {
     }
     fun status() = scope.launch {
         val r = Root.exec("echo \"status_bar_show_notification_icon=$(settings get system status_bar_show_notification_icon)\"; " +
-            "grep -h 'A-hook' /data/adb/lspd/log/modules_*.log 2>/dev/null | tail -5")
+            "grep -h 'A-hook' /data/adb/lspd/log/modules_*.log 2>/dev/null | tail -25")
         info = if ("A-hook" in r.out) r.out else r.out + "\n" + tr("Modül SystemUI'da bu ayarla yüklenmemiş. LSPosed'de SystemUI seçili mi bak, sonra SystemUI'ı yeniden başlat.")
     }
 

@@ -359,8 +359,9 @@ fun QuickScreen() {
         SettingSwitch(tr("Ağ hızı (Samsung)"), Ns.SYSTEM, "show_network_speed", icon = Icons.Rounded.Speed)
         SettingSwitch(tr("Bildirim ikonları (Samsung)"), Ns.SYSTEM, "status_bar_show_notification_icon", icon = Icons.Rounded.Notifications)
     }
+    QsIconSection()
     Label("Panel renkleri (Hex)")
-    HexScreen()
+    HexScreen(standalone = false)
     NotifTest()
     Label(tr("Bildirimler"))
     NCard {

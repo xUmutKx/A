@@ -702,6 +702,21 @@ private val EN: Map<String, String> = hashMapOf(
     "Önizlemede bir parçaya dokun, rengini seç, sonra telefona uygula. 15 sn içinde “Koru” demezsen geri alınır." to "Tap a part in the preview, pick its color, then apply to the phone. Reverts unless you tap Keep within 15 s.",
     "Telefona uygula" to "Apply to phone",
     "Bu telefonda yok" to "Not on this phone",
+    "Panel simgeleri" to "Panel icons",
+    "Hızlı panel kutucuklarının simgelerini değiştirir (LSPosed). Bir paket seç ya da bir simgeye dokunup tek tek ayarla." to "Replaces quick panel tile icons (LSPosed). Pick a pack, or tap an icon to set it individually.",
+    "Çizgili" to "Outlined",
+    "Dolu" to "Filled",
+    "Keskin" to "Sharp",
+    "İki ton" to "Two tone",
+    "Resmimi seç" to "Pick my image",
+    "Tüm simgeleri varsayılana döndür" to "Reset all icons",
+    "Ses modu" to "Sound mode",
+    "El feneri" to "Flashlight",
+    "Uçak modu" to "Airplane mode",
+    "Erişim noktası" to "Hotspot",
+    "Göz konforu" to "Eye comfort",
+    "Karanlık mod" to "Dark mode",
+    "Eşitleme" to "Sync",
 )
 
 /** Kaynakta İngilizce yazılmış metinlerin Türkçesi. */

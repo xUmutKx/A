@@ -25,8 +25,41 @@ object ExtraHooks {
     fun systemUi(cl: ClassLoader, prefs: XSharedPreferences) {
         prefs.reload()
         safe("notif_ungroup") { ungroup(cl, prefs) }
+        if (prefs.getBoolean("qs_icons", false)) safe("qs_icons") { qsIcons(cl, prefs) }
         if (prefs.getBoolean("pm_custom", false)) safe("pm_custom") { powerMenu(cl, prefs) }
         if (prefs.getBoolean("icon_order_on", false)) safe("icon_order") { iconOrder(cl, prefs) }
+    }
+
+    // ───────── Hızlı panel simgeleri ─────────
+    private fun qsIcons(cl: ClassLoader, prefs: XSharedPreferences) {
+        val rules = prefs.getString("qsi_match", "").orEmpty().split(';').mapNotNull { r ->
+            val key = r.substringBefore('=')
+            val png = prefs.getString("qsi_$key", null) ?: return@mapNotNull null
+            val bytes = android.util.Base64.decode(png, android.util.Base64.NO_WRAP)
+            val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@mapNotNull null
+            r.substringAfter('=').split(',') to bmp
+        }
+        val seen = HashSet<String>()
+        val hook = object : XC_MethodHook() {
+            override fun afterHookedMethod(p: MethodHookParam) {
+                runCatching {
+                    val view = p.args.firstOrNull { it is android.widget.ImageView } as? android.widget.ImageView ?: return
+                    val state = p.args.firstOrNull { it != null && it !is android.view.View && it !is Boolean } ?: return
+                    val spec = XposedHelpers.getObjectField(state, "spec") as? String ?: return
+                    // "custom(pkg/.Cls)" kutucuklarında yalnızca sınıf adına bak
+                    val name = spec.substringAfterLast('.').substringAfterLast('/').lowercase().filter { it.isLetterOrDigit() }
+                    // önce tam ad, sonra uzun parçalar: "data" gibi kısa anahtarlar başka kutucuğu yakalamasın
+                    val bmp = (rules.firstOrNull { name in it.first } ?: rules.firstOrNull { r -> r.first.any { it.length >= 4 && it in name } })?.second
+                    if (seen.add(spec)) XposedBridge.log("A-hook qsicon $spec -> ${bmp != null}")
+                    if (bmp != null) view.setImageDrawable(android.graphics.drawable.BitmapDrawable(view.resources, bmp))
+                }
+            }
+        }
+        var n = 0
+        listOf("com.android.systemui.qs.tileimpl.QSIconViewImpl", "com.android.systemui.qs.tileimpl.SecQSIconViewImpl").forEach { c ->
+            runCatching { n += XposedBridge.hookAllMethods(XposedHelpers.findClass(c, cl), "updateIcon", hook).size }
+        }
+        XposedBridge.log("A-hook qsicons rules=${rules.size} methods=$n")
     }
 
     // ───────── Bildirim gruplama ─────────

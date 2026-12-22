@@ -149,7 +149,7 @@ private fun revertCmd(id: String, n: Int) = (0 until n).joinToString("; ") { "cm
 private val COLORS = listOf("000000", "121212", "263238", "FFFFFF", "D71921", "FF6D00", "FFD600", "00C853", "00B8D4", "2962FF", "AA00FF", "FF4081")
 
 @Composable
-fun HexScreen() {
+fun HexScreen(standalone: Boolean = true) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { ctx.getSharedPreferences("hex_colors", Context.MODE_PRIVATE) }
@@ -211,6 +211,7 @@ fun HexScreen() {
     }
 
     val all = names
+    if (standalone) QsIconSection()
     Label("Önizleme")
     HexPreview(picked) { open = it }
     Spacer(Modifier.height(10.dp))

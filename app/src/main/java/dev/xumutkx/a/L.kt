@@ -12,6 +12,7 @@ object L {
 fun tr(s: String): String = if (L.en) EN[s] ?: s else TR[s] ?: s
 
 private val EN: Map<String, String> = hashMapOf(
+    "Telefonun şu anki renkleri" to "Your phone's current colors",
     "Siyah Beyaz" to "Black & White",
     "Gri" to "Grey",
     "Nothing kırmızı" to "Nothing red",

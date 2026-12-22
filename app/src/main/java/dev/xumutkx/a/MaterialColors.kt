@@ -44,6 +44,7 @@ private val BASIC = listOf("D71921", "FF6D00", "FFC400", "7CB342", "00C853", "00
 private data class MyStyle(val id: String, val name: String, val desc: String, val make: (Hct, Boolean) -> DynamicScheme)
 
 private val MY_STYLES = listOf(
+    MyStyle("SYSTEM", "Sistem", "Telefonun şu anki renkleri") { h, d -> SchemeTonalSpot(h, d, 0.0) },
     MyStyle("TONAL_SPOT", "Tonal Spot", "Android varsayılanı, sakin") { h, d -> SchemeTonalSpot(h, d, 0.0) },
     MyStyle("VIBRANT", "Vibrant", "Canlı, doygun ana renk") { h, d -> SchemeVibrant(h, d, 0.0) },
     MyStyle("EXPRESSIVE", "Expressive", "Tohum renkten uzak, şaşırtıcı tonlar") { h, d -> SchemeExpressive(h, d, 0.0) },
@@ -57,7 +58,7 @@ private val MY_STYLES = listOf(
 )
 
 private data class MyTheme(
-    val seed: String = "D71921", val style: String = "TONAL_SPOT", val sat: Float = 1f, val bgSat: Float = 1f, val light: Float = 1f,
+    val seed: String = "D71921", val style: String = "SYSTEM", val sat: Float = 1f, val bgSat: Float = 1f, val light: Float = 1f,
     val black: Boolean = false, val tinted: Boolean = true, val second: String = "", val third: String = "",
     val over: Map<String, String> = emptyMap(),
 ) {
@@ -67,7 +68,7 @@ private data class MyTheme(
 
     companion object {
         fun of(j: JSONObject) = MyTheme(
-            j.optString("seed", "D71921"), j.optString("style", "TONAL_SPOT"), j.optDouble("sat", 1.0).toFloat(),
+            j.optString("seed", "D71921"), j.optString("style", "SYSTEM"), j.optDouble("sat", 1.0).toFloat(),
             j.optDouble("bgSat", 1.0).toFloat(), j.optDouble("light", 1.0).toFloat(), j.optBoolean("black"), j.optBoolean("tinted", true),
             j.optString("second"), j.optString("third"),
             j.optJSONObject("over")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) } } ?: emptyMap(),
@@ -93,8 +94,31 @@ private val PRESETS = listOf(
 private fun argb(hex: String) = (0xFF000000L or hex.toLong(16)).toInt()
 private fun hexOf(c: Int) = "%06X".format(c and 0xFFFFFF)
 
+/** Telefonda şu an geçerli Material renkleri (Android 12+; roller 14+). */
+private class Snap(val shades: List<List<Int>>, val roles: Map<String, Int>) {
+    fun json() = JSONObject().put("shades", JSONArray(shades.map { JSONArray(it) })).put("roles", JSONObject(roles))
+
+    companion object {
+        fun of(j: JSONObject): Snap {
+            val a = j.getJSONArray("shades")
+            val r = j.getJSONObject("roles")
+            return Snap(List(a.length()) { i -> a.getJSONArray(i).let { x -> List(x.length()) { x.getInt(it) } } }, r.keys().asSequence().associateWith { r.getInt(it) })
+        }
+
+        fun read(c: Context): Snap? {
+            if (Build.VERSION.SDK_INT < 31) return null
+            fun color(name: String) = c.resources.getIdentifier(name, "color", "android").takeIf { it != 0 }?.let { c.applicationContext.getColor(it) }
+            val shades = ROLES.map { r -> SHADE.map { color("system_${r}_$it") ?: return null } }
+            val roles = HashMap<String, Int>()
+            for (d in listOf(false, true)) ROLE_TOKENS.forEach { n -> color("system_${n}_${if (d) "dark" else "light"}")?.let { roles[roleKey(n, d)] = it } }
+            return Snap(shades, roles)
+        }
+    }
+}
+
 /** Bir temanın çözülmüş hali: 5×13 tonluk palet ve Android 14+ renk rolleri. */
-private class Built(val t: MyTheme) {
+private class Built(val t: MyTheme, snapshot: Snap?) {
+    private val snap = snapshot.takeIf { t.style == "SYSTEM" }
     private val style = MY_STYLES.firstOrNull { it.id == t.style } ?: MY_STYLES[0]
     private val source = Hct.fromInt(argb(t.seed))
     val dark: DynamicScheme = style.make(source, true)
@@ -108,14 +132,22 @@ private class Built(val t: MyTheme) {
 
     /** role: 0..4, tone: 0..100 */
     private fun color(role: Int, tone: Double): Int {
+        val custom = (role == 1 && t.second.isNotBlank()) || (role == 2 && t.third.isNotBlank())
+        val base = if (snap != null && !custom) snap.shades[role][TONE.indices.minByOrNull { kotlin.math.abs(TONE[it] - tone) }!!]
+        else pals[role].tone(tone.roundToInt().coerceIn(0, 100))
+        return adjust(role, tone, base)
+    }
+
+    private fun adjust(role: Int, tone: Double, argb: Int): Int {
         val neutral = role >= 3
         var tn = tone
         if (neutral && tn > 0 && tn < 100) tn = (tn + (t.light - 1f) * 20).coerceIn(0.0, 100.0)
-        val base = Hct.fromInt(pals[role].tone(tone.roundToInt().coerceIn(0, 100)))
+        val base = Hct.fromInt(argb)
         var chroma = base.chroma * (if (neutral) t.bgSat else t.sat)
         if (neutral && !t.tinted && (tone >= 80 || tone in 15.0..35.0)) chroma = 0.0
         if (neutral && t.black && tone <= 12) return 0xFF000000.toInt()
         if (neutral && t.black && tone <= 22) tn *= 0.45
+        if (chroma == base.chroma && tn == tone) return argb
         return Hct.from(base.hue, chroma, tn).toInt()
     }
 
@@ -139,7 +171,10 @@ private class Built(val t: MyTheme) {
         val s = if (isDark) dark else light
         val p = c.palette.apply(s)
         val r = when { p === s.primaryPalette -> 0; p === s.secondaryPalette -> 1; p === s.tertiaryPalette -> 2; p === s.neutralPalette -> 3; p === s.neutralVariantPalette -> 4; else -> -1 }
-        return if (r < 0) c.getArgb(s) else color(r, c.getTone(s))
+        if (r < 0) return c.getArgb(s)
+        val live = snap?.roles?.get(roleKey(name, isDark))
+        val custom = (r == 1 && t.second.isNotBlank()) || (r == 2 && t.third.isNotBlank())
+        return if (live != null && !custom) adjust(r, c.getTone(s), live) else color(r, c.getTone(s))
     }
 
     fun command(): String {
@@ -255,12 +290,19 @@ fun MaterialYouScreen() {
     val scope = rememberCoroutineScope()
     val store = remember { ctx.getSharedPreferences("material_you", Context.MODE_PRIVATE) }
     var theme by remember { mutableStateOf(runCatching { MyTheme.of(JSONObject(store.getString("now", "{}")!!)) }.getOrDefault(MyTheme())) }
+    var snap by remember {
+        // Elle bir şey değiştirilmediyse her açılışta telefondan yeniden okunur
+        val old = runCatching { Snap.of(JSONObject(store.getString("snap", "")!!)) }.getOrNull()
+        val untouched = theme == MyTheme(seed = theme.seed)
+        mutableStateOf((if (old == null || untouched) Snap.read(ctx) else null)?.also { store.edit().putString("snap", it.json().toString()).apply() } ?: old)
+    }
     var saved by remember { mutableStateOf(runCatching { JSONArray(store.getString("saved", "[]")).let { a -> List(a.length()) { a.getJSONObject(it) } } }.getOrDefault(emptyList())) }
-    var darkPreview by remember { mutableStateOf(true) }
+    val systemDark = ctx.resources.configuration.uiMode and 0x30 == 0x20
+    var darkPreview by remember { mutableStateOf(systemDark) }
     var name by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
     var pick by remember { mutableStateOf<String?>(null) } // "seed", "second", "third" ya da ton adı
-    val built = remember(theme) { Built(theme) }
+    val built = remember(theme, snap) { Built(theme, snap) }
     val walls = remember { wallpaperSeeds(ctx) }
     fun set(t: MyTheme) { theme = t; store.edit().putString("now", t.json().toString()).apply() }
     fun keep(l: List<JSONObject>) { saved = l; store.edit().putString("saved", JSONArray(l).toString()).apply() }
@@ -291,7 +333,7 @@ fun MaterialYouScreen() {
     Label("Hazır temalar")
     NCard {
         PRESETS.forEach { (n, t) ->
-            val b = remember(t) { Built(t) }
+            val b = remember(t) { Built(t, null) }
             Row(Modifier.fillMaxWidth().clickable { set(t) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(n), Modifier.weight(1f), color = if (theme == t) NRed else MaterialTheme.colorScheme.onSurface)
                 listOf(b.shades[0][4], b.shades[1][4], b.shades[2][4], b.shades[3][11]).forEach { Spacer(Modifier.width(6.dp)); Dot(it, size = 22) { set(t) } }
@@ -303,14 +345,14 @@ fun MaterialYouScreen() {
     NCard {
         if (walls.isNotEmpty()) {
             Text(tr("Duvar kâğıdından"), style = MaterialTheme.typography.bodySmall)
-            PillRow { walls.forEach { w -> Dot(argb(w), theme.seed == w) { set(theme.copy(seed = w, over = emptyMap())) } } }
+            PillRow { walls.forEach { w -> Dot(argb(w), theme.seed == w) { set(theme.copy(seed = w, style = theme.style.takeIf { it != "SYSTEM" } ?: "TONAL_SPOT", over = emptyMap())) } } }
             Spacer(Modifier.height(8.dp))
         }
-        PillRow { BASIC.forEach { w -> Dot(argb(w), theme.seed == w) { set(theme.copy(seed = w, over = emptyMap())) } } }
+        PillRow { BASIC.forEach { w -> Dot(argb(w), theme.seed == w) { set(theme.copy(seed = w, style = theme.style.takeIf { it != "SYSTEM" } ?: "TONAL_SPOT", over = emptyMap())) } } }
         Spacer(Modifier.height(10.dp))
         Text(tr("3 renk · RGB ile seç"), style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            listOf(Triple("seed", "Ana", argb(theme.seed)),
+            listOf(Triple("seed", "Ana", if (theme.style == "SYSTEM") built.shades[0][7] else argb(theme.seed)),
                 Triple("second", "İkincil", if (theme.second.isBlank()) built.shades[1][4] else argb(theme.second)),
                 Triple("third", "Üçüncül", if (theme.third.isBlank()) built.shades[2][4] else argb(theme.third))).forEach { (k, n, col) ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -338,10 +380,15 @@ fun MaterialYouScreen() {
     Label("Stil")
     NCard {
         MY_STYLES.forEach { s ->
-            val b = remember(s.id, theme.seed) { runCatching { Built(MyTheme(theme.seed, s.id)) }.getOrNull() } ?: return@forEach
+            val b = remember(s.id, theme.seed, snap) { runCatching { Built(MyTheme(theme.seed, s.id), snap) }.getOrNull() } ?: return@forEach
             val on = theme.style == s.id
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, if (on) NRed else Color.Transparent, RoundedCornerShape(14.dp))
-                .clickable { set(theme.copy(style = s.id, over = emptyMap())) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                .clickable {
+                    if (s.id == "SYSTEM") {
+                        Snap.read(ctx)?.let { snap = it; store.edit().putString("snap", it.json().toString()).apply() }
+                        set(MyTheme(seed = theme.seed))
+                    } else set(theme.copy(style = s.id, over = emptyMap()))
+                }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(s.name)
                     Text(tr(s.desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -404,7 +451,7 @@ fun MaterialYouScreen() {
         val role = ROLES.indexOfFirst { k.startsWith(it) }
         val start = when {
             k.startsWith("r:") -> built.role(k.split(':')[1], k.endsWith(":dark"))
-            k == "seed" -> argb(theme.seed)
+            k == "seed" -> if (theme.style == "SYSTEM") built.shades[0][7] else argb(theme.seed)
             k == "second" -> if (theme.second.isBlank()) built.shades[1][7] else argb(theme.second)
             k == "third" -> if (theme.third.isBlank()) built.shades[2][7] else argb(theme.third)
             else -> built.shades[role][SHADE.indexOf(k.substringAfterLast('_').toInt())]
@@ -422,7 +469,7 @@ fun MaterialYouScreen() {
         }
         ColorDialog(title, start, reset, { pick = null }) { hex ->
             set(when (k) {
-                "seed" -> theme.copy(seed = hex, over = emptyMap())
+                "seed" -> theme.copy(seed = hex, style = theme.style.takeIf { it != "SYSTEM" } ?: "TONAL_SPOT", over = emptyMap())
                 "second" -> theme.copy(second = hex)
                 "third" -> theme.copy(third = hex)
                 else -> theme.copy(over = theme.over + (k to hex))

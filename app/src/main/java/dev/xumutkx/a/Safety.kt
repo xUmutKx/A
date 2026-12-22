@@ -72,17 +72,19 @@ const val REFRESH_ONEUI = "am force-stop com.sec.android.app.launcher; am force-
 
 // ───────────────────────── KALDIĞIN YER ─────────────────────────
 
+/** Kaydırma yerleri yalnızca bu açılış boyunca tutulur; uygulama kapatılıp açılınca ya da güncellenince en baştan başlar. */
+object Kept { val pos = HashMap<String, String>() }
+
 @Composable
 fun rememberKeptScroll(key: String): ScrollState {
-    val ctx = LocalContext.current
     val s = rememberScrollState()
     LaunchedEffect(key) {
-        val y = Rules.str(ctx, "pos_$key", "0").toInt()
+        val y = (Kept.pos[key] ?: "0").toInt()
         if (y > 0 && s.value == 0) {
             withTimeoutOrNull(3000) { snapshotFlow { s.maxValue }.first { it != Int.MAX_VALUE && it >= y } }
             s.scrollTo(y)
         }
-        snapshotFlow { s.value }.collect { Rules.setStr(ctx, "pos_$key", "$it") }
+        snapshotFlow { s.value }.collect { Kept.pos[key] = "$it" }
     }
     return s
 }
@@ -91,30 +93,28 @@ private fun parsePos(s: String) = s.split(',').let { (it.getOrNull(0)?.toIntOrNu
 
 @Composable
 fun rememberKeptList(key: String): LazyListState {
-    val ctx = LocalContext.current
     val s = rememberLazyListState()
     LaunchedEffect(key) {
-        val (i, o) = parsePos(Rules.str(ctx, "pos_$key", "0,0"))
+        val (i, o) = parsePos((Kept.pos[key] ?: "0,0"))
         if ((i > 0 || o > 0) && s.firstVisibleItemIndex == 0 && s.firstVisibleItemScrollOffset == 0) {
             withTimeoutOrNull(8000) { snapshotFlow { s.layoutInfo.totalItemsCount }.first { it > i } }
             s.scrollToItem(i, o)
         }
-        snapshotFlow { s.firstVisibleItemIndex to s.firstVisibleItemScrollOffset }.collect { Rules.setStr(ctx, "pos_$key", "${it.first},${it.second}") }
+        snapshotFlow { s.firstVisibleItemIndex to s.firstVisibleItemScrollOffset }.collect { Kept.pos[key] = "${it.first},${it.second}" }
     }
     return s
 }
 
 @Composable
 fun rememberKeptGrid(key: String): LazyGridState {
-    val ctx = LocalContext.current
     val s = rememberLazyGridState()
     LaunchedEffect(key) {
-        val (i, o) = parsePos(Rules.str(ctx, "pos_$key", "0,0"))
+        val (i, o) = parsePos((Kept.pos[key] ?: "0,0"))
         if ((i > 0 || o > 0) && s.firstVisibleItemIndex == 0 && s.firstVisibleItemScrollOffset == 0) {
             withTimeoutOrNull(3000) { snapshotFlow { s.layoutInfo.totalItemsCount }.first { it > i } }
             s.scrollToItem(i, o)
         }
-        snapshotFlow { s.firstVisibleItemIndex to s.firstVisibleItemScrollOffset }.collect { Rules.setStr(ctx, "pos_$key", "${it.first},${it.second}") }
+        snapshotFlow { s.firstVisibleItemIndex to s.firstVisibleItemScrollOffset }.collect { Kept.pos[key] = "${it.first},${it.second}" }
     }
     return s
 }

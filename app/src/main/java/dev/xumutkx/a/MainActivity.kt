@@ -77,6 +77,7 @@ private object Intro { var splash = false; var cards = false }
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) Kept.pos.clear()
         val prefs = getSharedPreferences("a", MODE_PRIVATE)
         L.en = prefs.getString("lang", "en") == "en"
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -202,7 +203,7 @@ fun Onboarding(finish: () -> Unit) {
 @Composable
 fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
     val ctx = LocalContext.current
-    var screen by rememberSaveable { mutableStateOf(Rules.str(ctx, "last_screen", "home").takeIf { id -> id == "home" || MODULES.any { it.id == id } } ?: "home") }
+    var screen by rememberSaveable { mutableStateOf("home") }
     LaunchedEffect(screen) { Rules.setStr(ctx, "last_screen", screen) }
     val holder = rememberSaveableStateHolder()
     var root by remember { mutableStateOf(Root.available) }

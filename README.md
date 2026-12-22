@@ -223,3 +223,5 @@ Arama kaydı (+ menüde seçeneği), son aramalarda konum, video 3x/4x, Galaxy S
 ## Material You
 Own module: 10 styles with live palettes, wallpaper/basic/custom seeds, secondary and tertiary colors, saturation and lightness, pitch black, tinted text, per-shade editing, presets and saved themes. Reversible.
 Color math: Google's material-color-utilities (Apache 2.0), vendored under `app/src/main/java`. Feature set inspired by ColorBlendr.
+- Black & white presets, per-role color editing (tap the preview), pinned preview, RGB sliders.
+- Root shell: long-press the "A" title on the home screen.

@@ -76,7 +76,9 @@ private data class MyTheme(
 }
 
 private val PRESETS = listOf(
-    "Nothing" to MyTheme("D71921", "MONOCHROMATIC", black = true, second = "D71921"),
+    "Siyah Beyaz" to MyTheme("9E9E9E", "MONOCHROMATIC", bgSat = 0f, black = true),
+    "Gri" to MyTheme("9E9E9E", "MONOCHROMATIC", bgSat = 0f),
+    "Nothing kırmızı" to MyTheme("D71921", "MONOCHROMATIC", black = true, second = "D71921"),
     "Okyanus" to MyTheme("0277BD", "TONAL_SPOT", bgSat = 1.6f),
     "Orman" to MyTheme("2E7D32", "FIDELITY"),
     "Gün batımı" to MyTheme("FF6D00", "VIBRANT", third = "C51162"),
@@ -122,6 +124,7 @@ private class Built(val t: MyTheme) {
     }
 
     fun role(name: String, isDark: Boolean): Int {
+        t.over[roleKey(name, isDark)]?.let { return argb(it) }
         val m = MaterialDynamicColors()
         val c = when (name) {
             "primary" -> m.primary(); "on_primary" -> m.onPrimary(); "primary_container" -> m.primaryContainer(); "on_primary_container" -> m.onPrimaryContainer()
@@ -152,6 +155,17 @@ private class Built(val t: MyTheme) {
         } + "; echo \$n/${items.size}"
     }
 }
+
+private fun roleKey(name: String, isDark: Boolean) = "r:$name:${if (isDark) "dark" else "light"}"
+
+private val ROLE_LABELS = mapOf(
+    "primary" to "Ana (düğme, açık kutucuk)", "on_primary" to "Ana üstündeki yazı", "primary_container" to "Ana kutu", "on_primary_container" to "Ana kutu yazısı",
+    "secondary" to "İkincil vurgu", "on_secondary" to "İkincil üstündeki yazı", "secondary_container" to "İkinci düğme", "on_secondary_container" to "İkinci düğme yazısı",
+    "tertiary" to "Üçüncül vurgu", "on_tertiary" to "Üçüncül üstündeki yazı", "tertiary_container" to "Üçüncül kutu", "on_tertiary_container" to "Üçüncül kutu yazısı",
+    "background" to "Uygulama arka planı", "on_background" to "Arka plan yazısı", "surface" to "Panel arka planı", "on_surface" to "Başlık yazısı",
+    "surface_variant" to "Alt yüzey", "on_surface_variant" to "İkinci satır yazısı", "outline" to "Çerçeve çizgisi",
+    "surface_container_low" to "Kart (alçak)", "surface_container" to "Kart", "surface_container_high" to "Bildirim kartı", "surface_container_highest" to "Kapalı kutucuk",
+)
 
 private val ROLE_TOKENS = listOf(
     "primary", "on_primary", "primary_container", "on_primary_container", "secondary", "on_secondary", "secondary_container", "on_secondary_container",
@@ -187,6 +201,15 @@ private fun ColorDialog(title: String, start: Int, onReset: (() -> Unit)?, onDis
                 Text(tr("Ton")); Slider(h, { h = it; sync() }, valueRange = 0f..360f)
                 Text(tr("Doygunluk")); Slider(s, { s = it; sync() })
                 Text(tr("Parlaklık")); Slider(v, { v = it; sync() })
+                val cur = if (hex.length == 6) argb(hex) else start
+                listOf("R" to 16, "G" to 8, "B" to 0).forEach { (n, shift) ->
+                    val value = cur shr shift and 0xFF
+                    Text("$n  $value", fontFamily = Mono)
+                    Slider(value.toFloat(), { x ->
+                        val c = (cur and (0xFF shl shift).inv()) or (x.roundToInt() shl shift)
+                        hex = hexOf(c); FloatArray(3).also { android.graphics.Color.colorToHSV(c, it); h = it[0]; s = it[1]; v = it[2] }
+                    }, valueRange = 0f..255f)
+                }
                 OutlinedTextField(hex, { x ->
                     hex = x.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
                     if (hex.length == 6) FloatArray(3).also { android.graphics.Color.colorToHSV(argb(hex), it); h = it[0]; s = it[1]; v = it[2] }
@@ -199,26 +222,28 @@ private fun ColorDialog(title: String, start: Int, onReset: (() -> Unit)?, onDis
 }
 
 @Composable
-private fun Mock(b: Built, isDark: Boolean) {
+private fun Mock(b: Built, isDark: Boolean, onTap: (String) -> Unit) {
     fun c(n: String) = Color(b.role(n, isDark))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c("surface")).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("12:45", color = c("on_surface"), fontSize = 28.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(Icons.Rounded.Wifi to true, Icons.Rounded.Bluetooth to true, Icons.Rounded.FlashlightOn to false, Icons.Rounded.DoNotDisturbOn to false).forEach { (i, on) ->
-                Box(Modifier.size(46.dp).clip(CircleShape).background(c(if (on) "primary" else "surface_container_highest")), Alignment.Center) {
-                    Icon(i, null, Modifier.size(22.dp), tint = c(if (on) "on_primary" else "on_surface_variant"))
+    fun Modifier.tap(n: String) = clickable { onTap(n) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c("surface")).tap("surface").padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("12:45", Modifier.weight(1f).tap("on_surface"), color = c("on_surface"), fontSize = 24.sp)
+            listOf(Icons.Rounded.Wifi to true, Icons.Rounded.Bluetooth to true, Icons.Rounded.FlashlightOn to false).forEach { (i, on) ->
+                val bg = if (on) "primary" else "surface_container_highest"
+                Box(Modifier.size(40.dp).clip(CircleShape).background(c(bg)).tap(bg), Alignment.Center) {
+                    Icon(i, null, Modifier.size(20.dp), tint = c(if (on) "on_primary" else "on_surface_variant"))
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c("surface_container_high")).padding(14.dp)) {
-            Text(tr("Bildirim başlığı"), color = c("on_surface"))
-            Text(tr("İkinci satır yazısı"), color = c("on_surface_variant"), fontSize = 12.sp)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c("surface_container_high")).tap("surface_container_high").padding(12.dp)) {
+            Text(tr("Bildirim başlığı"), Modifier.tap("on_surface"), color = c("on_surface"))
+            Text(tr("İkinci satır yazısı"), Modifier.tap("on_surface_variant"), color = c("on_surface_variant"), fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.clip(CircleShape).background(c("primary")).padding(horizontal = 16.dp, vertical = 8.dp)) { Text(tr("Aç"), color = c("on_primary"), fontSize = 12.sp) }
-                Box(Modifier.clip(CircleShape).background(c("secondary_container")).padding(horizontal = 16.dp, vertical = 8.dp)) { Text(tr("Sonra"), color = c("on_secondary_container"), fontSize = 12.sp) }
+                Box(Modifier.clip(CircleShape).background(c("primary")).tap("primary").padding(horizontal = 16.dp, vertical = 7.dp)) { Text(tr("Aç"), color = c("on_primary"), fontSize = 12.sp) }
+                Box(Modifier.clip(CircleShape).background(c("secondary_container")).tap("secondary_container").padding(horizontal = 16.dp, vertical = 7.dp)) { Text(tr("Sonra"), color = c("on_secondary_container"), fontSize = 12.sp) }
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c("tertiary_container")), Alignment.Center) { Icon(Icons.Rounded.Edit, null, tint = c("on_tertiary_container")) }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c("tertiary_container")).tap("tertiary_container"), Alignment.Center) { Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp), tint = c("on_tertiary_container")) }
             }
         }
     }
@@ -248,17 +273,21 @@ fun MaterialYouScreen() {
         if (!r.out.lines().last().startsWith("0/") && r.ok) Guard.risky("true", MY_RESET)
     }
 
-    Label("Önizleme")
-    Mock(built, darkPreview)
-    Spacer(Modifier.height(8.dp))
-    PillRow {
-        Pill("Koyu", darkPreview) { darkPreview = true }
-        Pill("Açık", !darkPreview) { darkPreview = false }
+    Column(Modifier.fillMaxSize()) {
+    // Önizleme üstte sabit kalır, altı kayar
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Mock(built, darkPreview) { pick = roleKey(it, darkPreview) }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Pill("Koyu", darkPreview) { darkPreview = true }
+            Pill("Açık", !darkPreview) { darkPreview = false }
+            Spacer(Modifier.weight(1f))
+            Pill("Uygula", true, icon = Icons.Rounded.Check) { apply() }
+            Pill("Geri al", icon = Icons.Rounded.Restore) { scope.launch { Root.exec(MY_RESET); msg = "" } }
+        }
+        if (msg.isNotBlank()) Text(msg, style = MonoStyle, color = NRed, maxLines = 3)
     }
-    NButton("Renkleri uygula", Modifier.fillMaxWidth()) { apply() }
-    NOutlined("Sistem renklerine dön", Modifier.fillMaxWidth()) { scope.launch { Root.exec(MY_RESET); msg = "" } }
-    if (msg.isNotBlank()) Text(msg, style = MonoStyle, color = NRed)
-
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
     Label("Hazır temalar")
     NCard {
         PRESETS.forEach { (n, t) ->
@@ -278,7 +307,32 @@ fun MaterialYouScreen() {
             Spacer(Modifier.height(8.dp))
         }
         PillRow { BASIC.forEach { w -> Dot(argb(w), theme.seed == w) { set(theme.copy(seed = w, over = emptyMap())) } } }
-        NOutlined("Özel renk", Modifier.fillMaxWidth()) { pick = "seed" }
+        Spacer(Modifier.height(10.dp))
+        Text(tr("3 renk · RGB ile seç"), style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            listOf(Triple("seed", "Ana", argb(theme.seed)),
+                Triple("second", "İkincil", if (theme.second.isBlank()) built.shades[1][4] else argb(theme.second)),
+                Triple("third", "Üçüncül", if (theme.third.isBlank()) built.shades[2][4] else argb(theme.third))).forEach { (k, n, col) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Dot(col, size = 52) { pick = k }
+                    Text(tr(n), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+
+    Label("Renkler · tek tek")
+    NCard {
+        Hint("Her rengi ayrı ayrı değiştir. Üstteki önizlemede bir parçaya dokunmak da aynı seçiciyi açar. Koyu ve açık mod ayrı tutulur.")
+        ROLE_TOKENS.forEach { n ->
+            val key = roleKey(n, darkPreview)
+            Row(Modifier.fillMaxWidth().clickable { pick = key }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dot(built.role(n, darkPreview), key in theme.over, 28) { pick = key }
+                Spacer(Modifier.width(12.dp))
+                Text(tr(ROLE_LABELS[n] ?: n), Modifier.weight(1f))
+                Text("#" + hexOf(built.role(n, darkPreview)), style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 
     Label("Stil")
@@ -309,11 +363,6 @@ fun MaterialYouScreen() {
         ValueSlider("Arka plan açıklığı", theme.light, 0.5f..1.5f, fmt = pct, onChange = {}) { set(theme.copy(light = it)) }
         SwitchRow("Simsiyah arka plan", null, theme.black, Icons.Rounded.DarkMode) { set(theme.copy(black = it)) }
         SwitchRow("Renkli yazı tonu", null, theme.tinted, Icons.Rounded.FormatColorText) { set(theme.copy(tinted = it)) }
-        listOf(Triple("second", "İkincil renk", theme.second), Triple("third", "Üçüncül renk", theme.third)).forEach { (k, t, v) ->
-            SettingRow(t, if (v.isBlank()) tr("Otomatik") else "#$v", Icons.Rounded.Colorize, onClick = { pick = k }) {
-                Dot(if (v.isBlank()) built.shades[if (k == "second") 1 else 2][4] else argb(v), size = 28) { pick = k }
-            }
-        }
     }
 
     Label("Palet · tonu elle değiştir")
@@ -348,10 +397,13 @@ fun MaterialYouScreen() {
             }
         }
     }
+    }
+    }
 
     pick?.let { k ->
         val role = ROLES.indexOfFirst { k.startsWith(it) }
         val start = when {
+            k.startsWith("r:") -> built.role(k.split(':')[1], k.endsWith(":dark"))
             k == "seed" -> argb(theme.seed)
             k == "second" -> if (theme.second.isBlank()) built.shades[1][7] else argb(theme.second)
             k == "third" -> if (theme.third.isBlank()) built.shades[2][7] else argb(theme.third)
@@ -363,7 +415,12 @@ fun MaterialYouScreen() {
             k in theme.over -> ({ set(theme.copy(over = theme.over - k)); pick = null })
             else -> null
         }
-        ColorDialog(if (role >= 0) "${tr(ROLE_NAMES[role])} ${k.substringAfterLast('_')}" else tr("Renk"), start, reset, { pick = null }) { hex ->
+        val title = when {
+            k.startsWith("r:") -> tr(ROLE_LABELS[k.split(':')[1]] ?: "Renk")
+            role >= 0 -> "${tr(ROLE_NAMES[role])} ${k.substringAfterLast('_')}"
+            else -> tr("Renk")
+        }
+        ColorDialog(title, start, reset, { pick = null }) { hex ->
             set(when (k) {
                 "seed" -> theme.copy(seed = hex, over = emptyMap())
                 "second" -> theme.copy(second = hex)

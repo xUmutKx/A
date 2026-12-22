@@ -1,5 +1,6 @@
 package dev.xumutkx.a
 
+import androidx.compose.foundation.combinedClickable
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -236,7 +237,7 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
                         "quick" -> Page(s) { QuickScreen() }
                         "regi" -> Page(s) { RegiScreen() }
                         "theme" -> ThemeScreen()
-                        "matyou" -> Page(s) { MaterialYouScreen() }
+                        "matyou" -> MaterialYouScreen()
                         "apps" -> AppsScreen()
                         "battery" -> Page(s) { BatteryScreen() }
                         "shell" -> ShellScreen()
@@ -287,6 +288,7 @@ fun Header(m: Mod, onBack: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -315,7 +317,7 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
         item(span = { GridItemSpan(2) }) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.Top) {
+                    Row(Modifier.combinedClickable(onLongClick = { open("shell") }, onClick = {}), verticalAlignment = Alignment.Top) {
                         Text("A", style = MaterialTheme.typography.displaySmall, fontSize = 56.sp)
                         Box(Modifier.padding(top = 14.dp).size(10.dp).clip(CircleShape).background(NRed))
                     }
@@ -367,7 +369,7 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
                 Label(tr("Modüller"))
             }
         }
-        if (q.isBlank()) itemsIndexed(MODULES) { i, m ->
+        if (q.isBlank()) itemsIndexed(MODULES.filter { it.id != "shell" }) { i, m ->
             val a by animateFloatAsState(if (shown) 1f else 0f, tween(300, delayMillis = 25 * minOf(i, 8)), label = "in")
             val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             val down by src.collectIsPressedAsState()

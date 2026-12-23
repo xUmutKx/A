@@ -329,35 +329,69 @@ val SB_ICONS = listOf(
     "speakerphone" to "Hoparlör", "power_saver" to "Güç tasarrufu", "battery" to "Pil", "clock" to "Saat",
 )
 
+/** Durum çubuğunun gizleme listesi (icon_blacklist); bütün anahtarlar aynı kopyayı yazar, birbirini ezmez. */
+object Blacklist {
+    val list = mutableStateListOf<String>()
+    fun load(ctx: android.content.Context) {
+        list.clear(); list.addAll((ctx.readSetting(Ns.SECURE, "icon_blacklist") ?: "").split(",").filter { it.isNotBlank() && it != "null" }.distinct())
+    }
+    fun set(key: String, present: Boolean) { if (!present) list.removeAll { it == key } else if (key !in list) list.add(key) }
+    fun cmd() = if (list.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", list.joinToString(","))
+}
+
+private val MORE_ICONS = listOf(
+    "slimindicator_home_carrier" to "Operatör adı · ana ekran", "slimindicator_lock_carrier" to "Operatör adı · kilit ekranı",
+    "slimindicator_panel_carrier" to "Operatör adı · panel", "ims_volte" to "VoLTE · SIM 1", "ims_volte2" to "VoLTE · SIM 2",
+    "mode" to "Mod simgesi", "performance_profile" to "Performans modu",
+)
+
+/** Bir kere: gizli simgelerin hepsini geri getirir, saati saniyeli olarak sağa alır. Sonrası anahtarlarda. Root yoksa sonraki açılışta dener. */
+fun showAllIconsOnce(ctx: android.content.Context) {
+    val prefs = ctx.getSharedPreferences("bar", android.content.Context.MODE_PRIVATE)
+    if (prefs.getBoolean("shown_v1", false)) return
+    val r = Root.execBlocking("settings get secure icon_blacklist")
+    if (!r.ok) return
+    val known = (SB_ICONS + MORE_ICONS).map { it.first }.toSet()
+    val next = r.out.trim().split(",").filter { it.isNotBlank() && it != "null" && it !in known }
+        .plus(listOf("right_clock_position", "slimindicator_show_seconds")).distinct()
+    val w = Root.execBlocking(put(Ns.SECURE, "icon_blacklist", next.joinToString(",")) + "; " + put(Ns.SECURE, "clock_seconds", "1"))
+    if (w.ok) prefs.edit().putBoolean("shown_v1", true).apply()
+}
+
+/** Her simgenin kendi anahtarı: açık = görünür, dokununca hemen uygulanır. */
+@Composable
+fun StatusIcons() {
+    val ctx = LocalContext.current
+    val su = rememberSu()
+    remember { Blacklist.load(ctx) }
+    Label("Durum çubuğu simgeleri")
+    NCard {
+        Hint("Açık olan görünür. Dokununca hemen uygulanır.")
+        (SB_ICONS + MORE_ICONS).forEach { (k, n) ->
+            SwitchRow(n, null, k !in Blacklist.list, iconFor(k)) { show -> Blacklist.set(k, !show); su(Blacklist.cmd()) }
+        }
+        NOutlined(tr("Hepsini göster"), Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            (SB_ICONS + MORE_ICONS).forEach { Blacklist.set(it.first, false) }
+            su(Blacklist.cmd())
+        }
+    }
+}
+
 @Composable
 fun QuickScreen() {
     val ctx = LocalContext.current
     val su = rememberSu()
-    val hidden = remember {
-        mutableStateListOf<String>().apply { addAll((ctx.readSetting(Ns.SECURE, "icon_blacklist") ?: "").split(",").filter { it.isNotBlank() }) }
-    }
-    Label(tr("Simple Indicator"))
-    NCard {
-        Hint(tr("Seçili ikonlar durum çubuğundan gizlenir."))
-        PillRow { SB_ICONS.forEach { (k, n) -> Pill(n, k in hidden, icon = iconFor(k)) { if (k in hidden) hidden.remove(k) else hidden.add(k) } } }
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NButton(tr("Uygula"), Modifier.weight(1f)) {
-                su(if (hidden.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", hidden.joinToString(",")))
-            }
-            NOutlined(tr("Hepsini göster"), Modifier.weight(1f)) { hidden.removeAll { it != "right_clock_position" }
-                su(if (hidden.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", hidden.joinToString(",")))
-            }
-        }
-    }
+    StatusIcons()
     Label(tr("Saat · Pil"))
     NCard {
-        SwitchRow("Saat sağda", tr("Üst çubuktaki saati sol köşeden sağ köşeye, pilin yanına alır."), "right_clock_position" in hidden, Icons.Rounded.Schedule) { on ->
-            val now = (ctx.readSetting(Ns.SECURE, "icon_blacklist") ?: "").split(",").filter { it.isNotBlank() && it != "right_clock_position" }
-            val next = if (on) now + "right_clock_position" else now
-            if (on) hidden.add("right_clock_position") else hidden.remove("right_clock_position")
-            su(if (next.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", next.joinToString(",")))
+        SwitchRow("Saat sağda", tr("Üst çubuktaki saati sol köşeden sağ köşeye, pilin yanına alır."), "right_clock_position" in Blacklist.list, Icons.Rounded.Schedule) { on ->
+            Blacklist.set("right_clock_position", on); su(Blacklist.cmd())
         }
-        SettingSwitch(tr("Saniyeyi göster"), Ns.SECURE, "clock_seconds", icon = Icons.Rounded.Timer)
+        var secs by remember { mutableStateOf(ctx.readSetting(Ns.SECURE, "clock_seconds") == "1" || "slimindicator_show_seconds" in Blacklist.list) }
+        SwitchRow("Saniyeyi göster", null, secs, Icons.Rounded.Timer) { on ->
+            secs = on; Blacklist.set("slimindicator_show_seconds", on)
+            su(put(Ns.SECURE, "clock_seconds", if (on) "1" else "0") + "; " + Blacklist.cmd())
+        }
         var iconOnly by remember {
             mutableStateOf((ctx.readSetting(Ns.SYSTEM, "display_battery_percentage") ?: ctx.readSetting(Ns.SYSTEM, "status_bar_show_battery_percent")) != "1")
         }

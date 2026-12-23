@@ -253,7 +253,7 @@ fun ImportScreen() {
 
     LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("import"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
-            HiddenNow()
+            StatusIcons()
             ThemeInventory()
             Label("OneUIX → A")
             NCard {
@@ -383,46 +383,3 @@ fun OneUixDialog(list: List<UixItem>, onDismiss: () -> Unit, onApply: () -> Unit
     )
 }
 
-/** icon_blacklist içinde QuickStar'ın kendi adlarıyla tuttukları. */
-private val QS_NAMES = mapOf(
-    "slimindicator_home_carrier" to "Operatör adı · ana ekran", "slimindicator_lock_carrier" to "Operatör adı · kilit ekranı",
-    "slimindicator_panel_carrier" to "Operatör adı · panel", "ims_volte" to "VoLTE · SIM 1", "ims_volte2" to "VoLTE · SIM 2",
-    "right_clock_position" to "Saat sağda (QuickStar)", "slimindicator_show_seconds" to "Saniyeli saat (QuickStar)",
-    "performance_profile" to "Performans modu",
-)
-
-/** Telefonda şu an gizli olanlar; Samsung dosyalarından değil, doğrudan sistem ayarından okunur. */
-@Composable
-fun HiddenNow() {
-    val scope = rememberCoroutineScope()
-    var icons by remember { mutableStateOf<List<String>?>(null) }
-    var bars by remember { mutableStateOf("") }
-    var ask by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        fun clean(s: String) = s.takeIf { it != "null" }.orEmpty()
-        icons = clean(Root.exec("settings get secure icon_blacklist").out).split(',').filter { it.isNotBlank() }
-        bars = clean(Root.exec("settings get global policy_control").out)
-    }
-    fun name(s: String) = tr(SB_ICONS.firstOrNull { it.first == s }?.second ?: QS_NAMES[s] ?: s)
-    Label("Şu an gizli olanlar")
-    NCard {
-        // Saat konumu bir ikon gizleme değil; "Saat · Pil" bölümünde anahtarı var.
-        val l = icons?.filter { it != "right_clock_position" }
-        if (l == null) Hint("Kontrol ediliyor…")
-        else {
-            if (l.isEmpty() && bars.isBlank()) Hint("Gizlenmiş durum çubuğu ikonu yok.")
-            PillRow {
-                l.forEach { s -> Pill(name(s) + " ✕", icon = iconFor(s)) { ask = s } }
-                if (bars.isNotBlank()) Pill("Gezinme / durum çubuğu", icon = Icons.Rounded.Fullscreen) {}
-            }
-            if (l.isNotEmpty()) Hint("Geri göstermek için dokun.")
-        }
-    }
-    ask?.let { s ->
-        Confirm(name(s), "Listeden çıkarılsın mı?", onYes = {
-            val rest = icons.orEmpty() - s
-            icons = rest
-            scope.launch { Root.exec(if (rest.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", rest.joinToString(","))) }
-        }, onDismiss = { ask = null })
-    }
-}

@@ -35,7 +35,7 @@ object LockHide {
                 }.also { ids = it }
                 val e = map[v.id] ?: return
                 val apply = ViewTreeObserver.OnPreDrawListener {
-                    if (e.hide) {
+                    runCatching { if (e.hide) {
                         if (v.visibility == View.VISIBLE) v.visibility = View.INVISIBLE
                     } else {
                         // x, y: dp kaydırma; scale: yüzde
@@ -44,7 +44,7 @@ object LockHide {
                         if (e.y != 0 && v.translationY != e.y * d) v.translationY = e.y * d
                         val s = e.scale / 100f
                         if (e.scale != 100 && v.scaleX != s) { v.scaleX = s; v.scaleY = s }
-                    }
+                    } }
                     true
                 }
                 v.viewTreeObserver.addOnPreDrawListener(apply)

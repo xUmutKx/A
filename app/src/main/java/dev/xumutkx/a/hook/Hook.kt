@@ -29,7 +29,8 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
                 XposedHelpers.findAndHookMethod("dev.xumutkx.a.HookState", lp.classLoader, "active", XC_MethodReplacement.returnConstant(true))
             }
             "android" -> if (lp.processName == "android" || lp.processName == "system") system(lp.classLoader)
-            "com.android.systemui" -> systemUi(lp.classLoader)
+            "com.android.systemui" -> if (lp.processName != "com.android.systemui" ||
+                CrashGuard.allow(lp.appInfo.deviceProtectedDataDir, DexHooks.modulePath.toString())) systemUi(lp.classLoader)
             "com.android.settings" -> settings(lp.classLoader)
             "com.samsung.android.da.daagent" -> if (on("app_dual_all")) safe("app_dual_all") { dualApp(lp.classLoader) }
             "com.samsung.android.themecenter" -> if (on("app_theme_trial")) safe("app_theme_trial") {
@@ -434,6 +435,18 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
         }
         if (on("sui_notif_max")) safe("sui_notif_max") {
             val c = cls("$sui.statusbar.phone.NotificationIconContainer")
+            // One UI "3"ü hesabın içine gömüyor; küçük yöntem satır içine alındığı için kanca atlanmasın
+            listOf("calculateIconXTranslations", "onMeasure").forEach { n ->
+                c.declaredMethods.filter { it.name == n }.forEach { m ->
+                    runCatching { XposedHelpers.callStaticMethod(XposedBridge::class.java, "deoptimizeMethod", m) }
+                        .onFailure { XposedBridge.log("A[notif_max] deoptimize: $it") }
+                }
+            }
+            runCatching {
+                XposedBridge.hookAllConstructors(cls("$sui.statusbar.notification.icon.ui.viewmodel.NotificationIconContainerStatusBarViewModel"), object : XC_MethodHook() {
+                    override fun afterHookedMethod(p: MethodHookParam) { runCatching { XposedHelpers.setIntField(p.thisObject, "maxIcons", int("notif_max", 20)) } }
+                })
+            }
             val over = XposedBridge.hookAllMethods(c, "shouldForceOverflow", object : XC_MethodHook() {
                 // sınır her imzada son Int parametresi
                 override fun beforeHookedMethod(p: MethodHookParam) { val i = p.args.lastIndex; if (p.args[i] is Int) p.args[i] = int("notif_max", 20) }

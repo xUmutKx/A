@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
         L.en = prefs.getString("lang", "en") == "en"
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         CoreService.sync(this)
-        kotlin.concurrent.thread { runCatching { showAllIconsOnce(this) }; runCatching { importHomeUpOnce(this) }; runCatching { importHomeUpMoreOnce(this) }; runCatching { if (IconStore.purgeDefaults(this) > 0) Root.execBlocking("$ICON_CACHE; $REFRESH_ONEUI") } }
+        kotlin.concurrent.thread { runCatching { showAllIconsOnce(this) }; runCatching { importHomeUpOnce(this) }; runCatching { importHomeUpMoreOnce(this) }; runCatching { clockRightOnce(this) }; runCatching { if (IconStore.purgeDefaults(this) > 0) Root.execBlocking("$ICON_CACHE; $REFRESH_ONEUI") } }
         setContent {
             var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
             LaunchedEffect(dark) {

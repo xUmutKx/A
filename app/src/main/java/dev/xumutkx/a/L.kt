@@ -833,6 +833,8 @@ private val EN: Map<String, String> = hashMapOf(
     "Saat · Çin modeli" to "Watch · China model",
     "Çoğu telefonda gerekmeyenler" to "Not needed on most phones",
     "Şu an gizli olanlar" to "Hidden right now",
+    "Gizli" to "Hidden",
+    "Kırmızı olan görünür. Dokununca hemen uygulanır." to "Red means visible. Applies as soon as you tap.",
     "İkonlarını A devralır." to "A takes over your icons.",
     "Saat yerini ve ikon ayarlarını A devralır." to "A takes over the clock position and icon settings.",
     "Izgara, klasör, animasyon ve son uygulamaları A devralır." to "A takes over grid, folders, animation and recents.",

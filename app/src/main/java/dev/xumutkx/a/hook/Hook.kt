@@ -149,6 +149,7 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
     // ───────── SystemUI ─────────
     private fun systemUi(cl: ClassLoader) {
         safe("icon_over") { IconHooks.install(cl, prefs) }
+        safe("qs_less") { QuickStarless.install(cl) }
         systemUi2(cl)
         safe("lock_hide") { LockHide.install({ on(it) }, { k, def -> int(k, def) }) }
         ExtraHooks.systemUi(cl, prefs)

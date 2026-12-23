@@ -1,5 +1,6 @@
 package dev.xumutkx.a
 
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -358,23 +360,48 @@ fun showAllIconsOnce(ctx: android.content.Context) {
     if (w.ok) prefs.edit().putBoolean("shown_v1", true).apply()
 }
 
-/** Her simgenin kendi anahtarı: açık = görünür, dokununca hemen uygulanır. */
+/** Her simgenin kendi düğmesi (kırmızı = görünür), sütunlu ve katlanır. */
 @Composable
 fun StatusIcons() {
     val ctx = LocalContext.current
     val su = rememberSu()
     remember { Blacklist.load(ctx) }
-    Label("Durum çubuğu simgeleri")
+    var open by rememberSaveable { mutableStateOf(false) }
+    val all = SB_ICONS + MORE_ICONS
     NCard {
-        Hint("Açık olan görünür. Dokununca hemen uygulanır.")
-        (SB_ICONS + MORE_ICONS).forEach { (k, n) ->
-            SwitchRow(n, null, k !in Blacklist.list, iconFor(k)) { show -> Blacklist.set(k, !show); su(Blacklist.cmd()) }
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Durum çubuğu simgeleri"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("Gizli") + ": " + all.count { it.first in Blacklist.list }, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
         }
-        NOutlined(tr("Hepsini göster"), Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            (SB_ICONS + MORE_ICONS).forEach { Blacklist.set(it.first, false) }
-            su(Blacklist.cmd())
+        if (open) {
+            Hint("Kırmızı olan görünür. Dokununca hemen uygulanır.")
+            PillRow {
+                all.forEach { (k, n) ->
+                    Pill(n, k !in Blacklist.list, icon = iconFor(k)) { Blacklist.set(k, k !in Blacklist.list); su(Blacklist.cmd()) }
+                }
+            }
+            NOutlined(tr("Hepsini göster"), Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                all.forEach { Blacklist.set(it.first, false) }
+                su(Blacklist.cmd())
+            }
         }
     }
+}
+
+/** Bir kere: saati sağa ve saniyeli yapar, yeni kancalar yüklensin diye One UI'ı yeniler. */
+fun clockRightOnce(ctx: android.content.Context) {
+    val prefs = ctx.getSharedPreferences("bar", android.content.Context.MODE_PRIVATE)
+    if (prefs.getBoolean("clock_v2", false) || !HookState.active()) return
+    val r = Root.execBlocking("settings get secure icon_blacklist")
+    if (!r.ok) return
+    val next = r.out.trim().split(",").filter { it.isNotBlank() && it != "null" }
+        .plus(listOf("right_clock_position", "slimindicator_show_seconds")).distinct()
+    val w = Root.execBlocking(put(Ns.SECURE, "icon_blacklist", next.joinToString(",")) + "; " + put(Ns.SECURE, "clock_seconds", "1") + "; " + REFRESH_ONEUI)
+    if (w.ok) prefs.edit().putBoolean("clock_v2", true).apply()
 }
 
 @Composable

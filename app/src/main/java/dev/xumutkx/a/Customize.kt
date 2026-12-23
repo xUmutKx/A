@@ -288,7 +288,7 @@ fun VolumePanelScreen() {
 
 // ───────────────────────── KİLİT EKRANI ─────────────────────────
 
-private val LOCK_HOOKS = listOf("sui_no_emergency", "sui_hide_lock_sb", "sui_carrier", "sui_aod_no_sb", "sui_aod_bright", "sui_aod_wall", "sui_aod_charge", "sui_aod_lunar")
+private val LOCK_HOOKS = listOf("sui_lock_no_icon", "sui_lock_no_shortcut", "sui_lock_no_punch", "sui_no_emergency", "sui_hide_lock_sb", "sui_carrier", "sui_aod_no_sb", "sui_aod_bright", "sui_aod_wall", "sui_aod_charge", "sui_aod_lunar")
 
 @Composable
 fun LockScreen() {
@@ -309,6 +309,7 @@ fun LockScreen() {
         LOCK_HOOKS.mapNotNull { k -> HOOK_GROUPS.flatMap { it.second }.firstOrNull { it.key == k } }.forEach { HookRow(it, prefs) }
         Spacer(Modifier.height(8.dp))
         NButton("One UI yenile", Modifier.fillMaxWidth()) { su(REFRESH_ONEUI) }
+        Hint("Saatin yazı tipi, boyu ve yeri One UI'da var: kilit ekranına uzun bas.")
     }
 }
 

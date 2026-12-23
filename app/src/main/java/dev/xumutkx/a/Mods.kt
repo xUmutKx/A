@@ -65,6 +65,9 @@ val HOOK_GROUPS = listOf(
     ),
     "SystemUI" to listOf(
         HookItem("sui_no_emergency", "Kilit ekranında acil arama butonunu gizle", null, Icons.Rounded.LocalHospital),
+        HookItem("sui_lock_no_icon", "Kilit ekranında kilit simgesini gizle", null, Icons.Rounded.LockOpen),
+        HookItem("sui_lock_no_shortcut", "Kilit ekranında alt kısayolları gizle", null, Icons.Rounded.TouchApp),
+        HookItem("sui_lock_no_punch", "Yüz tanıma kamera halkasını gizle", null, Icons.Rounded.Face),
         HookItem("sui_no_shot_sound", "Ekran görüntüsü sesini kapat", null, Icons.Rounded.VolumeOff),
         HookItem("sui_no_grouping", "Bildirim gruplamayı kapat", "Tüm uygulamalarda. Tek tek seçmek için “Bildirim grupları” modülü", Icons.Rounded.ViewAgenda),
         HookItem("sui_expand_notif", "Bildirimleri hep genişletilmiş göster", null, Icons.Rounded.UnfoldMore),

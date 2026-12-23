@@ -38,6 +38,10 @@ fun HomeLayout() {
         flag("Sayfa noktalarını gizle", "hu_dots", Icons.Rounded.MoreHoriz)
         flag("Klasör simgesinde 4 sütun", "hu_folder4", Icons.Rounded.GridView)
         flag("Büyük klasör", "hu_bigfolder", Icons.Rounded.Folder)
+        flag("Ana ekran sayfaları başa dönsün", "hu_loop", Icons.Rounded.Loop)
+        flag("Uygulama listesi başa dönsün", "hu_apploop", Icons.Rounded.Autorenew)
+        flag("Arka plan bulanıklığını kapat", "hu_noblur", Icons.Rounded.BlurOff)
+        if (remember(rev) { prefs.getString("hu_anim", "") ?: "" }.isNotEmpty()) flag("Home Up'taki açılış animasyonum", "hu_anim_on", Icons.Rounded.Animation)
         flag("Son uygulamalar: açık olanı ortala", "hu_rec_center", Icons.Rounded.CenterFocusStrong)
         flag("Son uygulamalar: uygulama adı", "hu_rec_label", Icons.Rounded.Label)
         flag("Son uygulamalar: arama çubuğu", "hu_rec_search", Icons.Rounded.Search)
@@ -66,4 +70,25 @@ fun importHomeUpOnce(ctx: Context) {
         putBoolean("hu_rec_search", yes("pref_show_search_bar"))
     }.apply()
     state.edit().putBoolean("homeup_v1", true).apply()
+}
+
+/** Bir kere: yedekteki açılış animasyonu, sayfa döngüsü ve bulanıklık ayarı. */
+fun importHomeUpMoreOnce(ctx: Context) {
+    val state = ctx.getSharedPreferences("bar", Context.MODE_PRIVATE)
+    if (state.getBoolean("homeup_v2", false)) return
+    val r = Root.execBlocking("cat /sdcard/A/samsung/com.samsung.android.app.homestar/shared_prefs/com.samsung.android.app.homestar.v2.preferences.xml")
+    if ("<map>" !in r.out) return
+    fun yes(k: String) = "name=\"$k\" value=\"true\"" in r.out
+    val anim = Regex("name=\"gesture_gesture-app-open-tuning-data\">([^<]*)<").find(r.out)?.groupValues?.get(1)
+        ?.replace("&quot;", "\"")?.replace("&amp;", "&")
+    ctx.hookPrefs().edit().apply {
+        if (anim != null && anim.startsWith("{")) {
+            putString("hu_anim", anim)
+            putBoolean("hu_anim_on", yes("gesture_gesture-app-open-tuning"))
+        }
+        putBoolean("hu_loop", yes("home_page-looping"))
+        putBoolean("hu_apploop", yes("home_apps-page-looping"))
+        putBoolean("hu_noblur", yes("home_bg-blur_disable-all"))
+    }.apply()
+    state.edit().putBoolean("homeup_v2", true).apply()
 }

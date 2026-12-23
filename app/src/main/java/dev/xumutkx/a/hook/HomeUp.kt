@@ -38,6 +38,17 @@ object HomeUp {
             // etkin, düzen 5 (varsayılan), mini, ortala, ad, döngü, arama, dex
             over("getTaskChanger", "TaskChangerData", true, 5, on("hu_rec_mini"), on("hu_rec_center"), on("hu_rec_label"), false, on("hu_rec_search"), false)
         }
+        prefs.getString("hu_anim", null)?.takeIf { it.startsWith("{") && on("hu_anim_on") }?.let { json ->
+            try {
+                val tuning = XposedHelpers.newInstance(XposedHelpers.findClass("$DATA\$AppOpenAnimationTuningData", cl), json)
+                over("getAppOpenSettings", "AppOpenSettingsData", true, tuning)
+            } catch (t: Throwable) {
+                XposedBridge.log("A[homeup anim]: $t")
+            }
+        }
+        if (on("hu_loop")) over("getHomePageLooping", "HomePageLoopingData", true)
+        if (on("hu_apploop")) over("getAppsPageLooping", "AppsPageLoopingData", true)
+        if (on("hu_noblur")) over("getBackgroundBlur", "BackgroundBlurData", true, 0f, true)
         if (used) over("getEnabled", "HomeUpFeature", true, true)
     }
 }

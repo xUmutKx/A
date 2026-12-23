@@ -150,7 +150,7 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
     private fun systemUi(cl: ClassLoader) {
         safe("icon_over") { IconHooks.install(cl, prefs) }
         systemUi2(cl)
-        safe("lock_hide") { LockHide.install { on(it) } }
+        safe("lock_hide") { LockHide.install({ on(it) }, { k, def -> int(k, def) }) }
         ExtraHooks.systemUi(cl, prefs)
         if (on("sui_no_emergency")) safe("sui_no_emergency") {
             XposedHelpers.findAndHookMethod("com.android.keyguard.EmergencyButtonController", cl, "updateEmergencyCallButton", object : XC_MethodReplacement() {

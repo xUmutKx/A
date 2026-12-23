@@ -58,7 +58,10 @@ object IconHooks {
         val (fx, _) = map[pkg] ?: return null
         val b = load(pkg) ?: return null
         if (map[pkg]?.second == "vid") return vidDrawable(b)
-        val d: Drawable = runCatching { ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(b))) }.getOrNull() ?: return null
+        val d: Drawable = runCatching {
+            // Samsung kodu ikonun piksellerini okuyor (getPixel); donanım bitmap'i launcher ve edge lighting'i çökertiyor
+            ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(b))) { dec, _, _ -> dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
+        }.getOrNull() ?: return null
         if (d is AnimatedImageDrawable) { d.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE; d.start() }
         return if (fx == "none") d else FxDrawable(d, fx)
     }

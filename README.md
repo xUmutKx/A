@@ -280,6 +280,10 @@ Arama kaydı (+ menüde seçeneği), son aramalarda konum, video 3x/4x, Galaxy S
 
 </details>
 
+## Samsung modüllerini silmeden önce
+
+**Theme Park, QuickStar, Home Up ve LockStar'ı silme.** İkon paketi, saatin yeri, panel, ana ekran ve kilit ekranı düzeni bu eklentilerin içinde çalışır; silinince düzen de gider. A bunları seçili getirmez. Diğerleri silinebilir. Bir şey bozulursa: **İçe aktar → Onarım**. Yedekler `/sdcard/A/samsung` ve `/sdcard/A/snapshots` içinde.
+
 ## Güvenlik
 
 Riskli ayarlar 15 sn içinde onaylanmazsa geri döner. Ana ekrandaki **Kurtar** kutucuğu çubukları, çözünürlüğü, gizli ikonları ve renkleri sıfırlar. İlk açılışta sistem ayarlarının yedeği `/sdcard/A/snapshots` içine alınır. `/system`'a hiçbir şey yazılmaz.

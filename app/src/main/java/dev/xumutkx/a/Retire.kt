@@ -1,17 +1,24 @@
 package dev.xumutkx.a
 
 import android.content.Context
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 private const val RBK = "/data/media/0/A/samsung"
 
@@ -24,6 +31,14 @@ fun retireCandidates(ctx: Context): List<Pair<String, String>> {
             runCatching { pm.getApplicationInfo(p, 0); true }.getOrDefault(false)
     }
 }
+
+/** Görünümü taşıyan modüller: SystemUI, launcher ya da tema servisine eklenti olarak yüklenirler; silinince o düzen de gider. */
+val LOOK_MODULES = linkedMapOf(
+    "com.samsung.android.themedesigner" to "İkon paketin bunun içinde. Silinirse ikonlar kaybolur.",
+    "com.samsung.android.qstuner" to "Saatin yeri, gizli durum ikonları ve hızlı panel düzeni",
+    "com.samsung.android.app.homestar" to "Ana ekran, klasör ve son uygulamalar düzeni",
+    "com.samsung.systemui.lockstar" to "Kilit ekranı düzeni",
+)
 
 /** Tam yedek: APK'lar (bölünmüşler dahil), uygulama verisi, ayar dökümleri, tema/ikon paketleri ve etkin tema anahtarları. */
 fun fullBackupScript(pkgs: List<String>): String {
@@ -54,7 +69,7 @@ echo "yedek: ${'$'}(ls ${'$'}BK/apks | wc -l) paket · ${'$'}(du -sh ${'$'}BK | 
 }
 
 fun disableScript(pkgs: List<String>) = Root.global(pkgs.joinToString("; ") { "pm disable-user --user 0 $it; am force-stop $it" } + "; echo tamam")
-fun enableScript(pkgs: List<String>) = Root.global(pkgs.joinToString("; ") { "pm enable $it" } + "; echo tamam")
+fun enableScript(pkgs: List<String>) = Root.global((pkgs.map { "pm enable $it" } + "echo tamam").joinToString("; "))
 
 /** Yedeği olmayanı asla silmez. -k: veriyi tutar, geri yüklemek kolay olur. */
 fun uninstallScript(pkgs: List<String>) = Root.global(pkgs.joinToString("; ") {
@@ -63,18 +78,18 @@ fun uninstallScript(pkgs: List<String>) = Root.global(pkgs.joinToString("; ") {
 
 /** Silinenleri yedekten geri kurar, ayarları ve tema anahtarlarını geri yazar. */
 val RETIRE_RESTORE get() = Root.global("""
-BK=$RBK
+BK=$RBK; NEW=" "
 for d in ${'$'}BK/apks/*; do p=${'$'}(basename ${'$'}d); [ "${'$'}p" = "_themes" ] && continue
   pm path ${'$'}p >/dev/null 2>&1 && { pm enable ${'$'}p >/dev/null 2>&1; continue; }
   pm install-existing --user 0 ${'$'}p >/dev/null 2>&1 || { n=${'$'}(ls ${'$'}d/*.apk | wc -l); [ ${'$'}n = 1 ] && pm install -r ${'$'}d/*.apk >/dev/null 2>&1 || pm install-multiple -r ${'$'}d/*.apk >/dev/null 2>&1; }
-  echo "kuruldu: ${'$'}p"
+  NEW="${'$'}NEW${'$'}p "; echo "kuruldu: ${'$'}p"
 done
 for d in ${'$'}BK/apks/_themes/*; do p=${'$'}(basename ${'$'}d); [ -d ${'$'}d ] || continue; pm path ${'$'}p >/dev/null 2>&1 && continue
   n=${'$'}(ls ${'$'}d/*.apk 2>/dev/null | wc -l); [ ${'$'}n = 1 ] && pm install -r ${'$'}d/*.apk >/dev/null 2>&1 || pm install-multiple -r ${'$'}d/*.apk >/dev/null 2>&1
   echo "tema: ${'$'}p"
 done
-while IFS='=' read -r k v; do [ -n "${'$'}v" ] && [ "${'$'}v" != "null" ] && settings put system ${'$'}k "${'$'}v"; done < ${'$'}BK/_system/theme_keys.txt
-for d in ${'$'}BK/*; do p=${'$'}(basename ${'$'}d); case ${'$'}p in apks|_system) continue;; esac; [ -d /data/data/${'$'}p ] || continue
+while IFS='=' read -r k v; do [ -n "${'$'}v" ] && [ "${'$'}v" != "null" ] && { c=${'$'}(settings get system ${'$'}k); [ -z "${'$'}c" ] || [ "${'$'}c" = "null" ]; } && settings put system ${'$'}k "${'$'}v"; done < ${'$'}BK/_system/theme_keys.txt
+for d in ${'$'}BK/*; do p=${'$'}(basename ${'$'}d); case "${'$'}NEW" in *" ${'$'}p "*) ;; *) continue;; esac; [ -d /data/data/${'$'}p ] || continue
   am force-stop ${'$'}p; u=${'$'}(stat -c %u /data/data/${'$'}p); cp -rf ${'$'}d/shared_prefs ${'$'}d/databases ${'$'}d/files ${'$'}d/no_backup /data/data/${'$'}p/ 2>/dev/null; chown -R ${'$'}u:${'$'}u /data/data/${'$'}p; restorecon -R /data/data/${'$'}p
 done
 echo geri-yuklendi
@@ -85,9 +100,47 @@ suspend fun captureIcons(ctx: Context): Int = withContext(Dispatchers.IO) {
     val have = IconStore.list(ctx).keys
     var k = 0
     AppCache.load(ctx).forEach { a ->
-        if (a.pkg !in have) runCatching { IconStore.saveBitmap(ctx, a.pkg, ctx.packageManager.getApplicationIcon(a.pkg).toBitmap(192, 192), "none"); k++ }
+        if (a.pkg !in have) runCatching { val d = ctx.packageManager.getApplicationIcon(a.pkg); if (!isDefaultIcon(ctx, d)) { IconStore.saveBitmap(ctx, a.pkg, d.toBitmap(192, 192), "none"); k++ } }
     }
     k
+}
+
+private fun mb(kb: Long) = if (kb < 1024) "$kb KB" else "%.1f MB".format(Locale.US, kb / 1024.0)
+
+/** Satır: "paket apkKB veriKB". */
+private fun sizeScript(pkgs: List<String>) = Root.global("for p in ${pkgs.joinToString(" ")}; do " +
+    "a=\$(pm path \$p 2>/dev/null | sed 's/^package://' | while read f; do du -k \"\$f\" | cut -f1; done | awk '{s+=\$1} END {print s+0}'); " +
+    "d=\$(du -sk /data/data/\$p /data/user_de/0/\$p 2>/dev/null | awk '{s+=\$1} END {print s+0}'); echo \"\$p \$a \$d\"; done; true")
+
+/** Yedeği olan, kurulu olmayan ama verisi duran modüller. */
+private val LEFTOVERS get() = Root.global("for x in $RBK/apks/com.*; do p=\$(basename \"\$x\"); [ -d \"\$x\" ] || continue; pm path \$p >/dev/null 2>&1 && continue; " +
+    "[ -d /data/data/\$p ] || continue; echo \"\$p 0 \$(du -sk /data/data/\$p | cut -f1)\"; done; true")
+
+private fun purgeScript(pkgs: List<String>) = Root.global(pkgs.filter { it.matches(Regex("com\\.samsung\\.[A-Za-z0-9_.]+")) }.joinToString("; ") {
+    "if pm path $it >/dev/null 2>&1; then echo 'kurulu, atlandı: $it'; elif [ ! -d $RBK/$it ]; then echo 'yedek yok, atlandı: $it'; else pm uninstall $it >/dev/null 2>&1; rm -rf /data/user/0/$it /data/user_de/0/$it; echo 'temizlendi: $it'; fi"
+} + "; true")
+
+private fun parseSizes(o: String) = o.lines().mapNotNull { l ->
+    val p = l.trim().split(' '); if (p.size == 3) p[0] to ((p[1].toLongOrNull() ?: 0L) to (p[2].toLongOrNull() ?: 0L)) else null
+}.toMap()
+
+@Composable
+private fun ModuleRow(pkg: String, name: String, size: Pair<Long, Long>?, look: String?, on: Boolean, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    val img = remember(pkg) { runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
+    Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (img != null) Image(img, null, Modifier.size(40.dp)) else Spacer(Modifier.size(40.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = MaterialTheme.typography.bodyLarge)
+                if (look != null) { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.Lock, null, Modifier.size(16.dp), tint = NRed) }
+            }
+            Text(if (size == null) "…" else "APK ${mb(size.first)} · ${tr("veri")} ${mb(size.second)}", style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (look != null) Text(tr(look), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Checkbox(on, { onClick() }, colors = CheckboxDefaults.colors(checkedColor = NRed, checkmarkColor = Color.White))
+    }
 }
 
 /** Samsung'u emekli et: tam yedek → Samsung'dan kapat → sil (hepsi geri alınabilir). */
@@ -95,8 +148,16 @@ suspend fun captureIcons(ctx: Context): Int = withContext(Dispatchers.IO) {
 fun RetireCard() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val cand = remember { retireCandidates(ctx) }
-    var sel by remember { mutableStateOf(cand.map { it.first }.toSet()) }
+    var ver by remember { mutableIntStateOf(0) }
+    val cand = remember(ver) { retireCandidates(ctx) }
+    var sizes by remember { mutableStateOf<Map<String, Pair<Long, Long>>>(emptyMap()) }
+    var left by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var askLeft by remember { mutableStateOf(false) }
+    LaunchedEffect(ver) {
+        sizes = parseSizes(Root.exec(sizeScript(cand.map { it.first })).out)
+        left = parseSizes(Root.exec(LEFTOVERS).out).mapValues { it.value.second }.filterValues { it > 0 }
+    }
+    var sel by remember { mutableStateOf(cand.map { it.first }.filter { it !in LOOK_MODULES }.toSet()) }
     var out by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
@@ -108,21 +169,21 @@ fun RetireCard() {
             val r = Root.exec(cmd)
             after?.invoke()
             out = (if (r.ok) "✓ " else "✗ ") + r.out.takeLast(900).ifBlank { r.err.take(300) }
-            busy = false
+            busy = false; ver++
         }
     }
     val pk = cand.map { it.first }.filter { it in sel }
 
     Label("Samsung'u emekli et")
     NCard {
-        Hint("Sıra: 1) Tam yedek  2) Samsung'dan kapat  3) Sil. Silmek yedeği olmayan paketi atlar; tema ve ikon paketlerine dokunmaz. Veri (-k) kalır, hepsi geri yüklenebilir.")
+        Hint("Sıra: 1) Tam yedek  2) Samsung'dan kapat  3) Sil. Silmek yedeği olmayan paketi atlar; görünümü taşıyan modüller seçili gelmez. Veri (-k) kalır, hepsi geri yüklenebilir.")
         if (cand.isEmpty()) Hint("Silinebilecek Samsung modülü bulunamadı.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {}
-        cand.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { (p, n) -> Pill(n, p in sel) { sel = if (p in sel) sel - p else sel + p } }
-            }
+        cand.sortedBy { it.first !in LOOK_MODULES }.forEach { (p, n) ->
+            ModuleRow(p, n, sizes[p], LOOK_MODULES[p], p in sel) { sel = if (p in sel) sel - p else sel + p }
         }
+        if (cand.any { it.first in LOOK_MODULES }) Hint("Kilitliler telefonunun şu anki görünümünü taşıyor, seçili gelmez. Diğerleri görünümü değiştirmez.")
+        if (pk.isNotEmpty()) Text(tr("Seçili") + ": ${pk.size} · APK ${mb(pk.sumOf { sizes[it]?.first ?: 0L })} · " + tr("veri") + " ${mb(pk.sumOf { sizes[it]?.second ?: 0L })}", style = MonoStyle)
         Spacer(Modifier.height(8.dp))
         NButton("1 · Tam yedek (APK + veri + tema + ayarlar)", Modifier.fillMaxWidth()) {
             if (pk.isNotEmpty()) run("Yedekleniyor", fullBackupScript(pk))
@@ -132,20 +193,43 @@ fun RetireCard() {
             if (pk.isNotEmpty()) run("Kapatılıyor", disableScript(pk))
         }
         Spacer(Modifier.height(6.dp))
-        NOutlined("3 · Samsung'ları sil (${pk.size})", Modifier.fillMaxWidth()) { if (pk.isNotEmpty()) askDelete = true }
+        NOutlined(tr("3 · Seçilenleri sil") + " (${pk.size})", Modifier.fillMaxWidth()) { if (pk.isNotEmpty()) askDelete = true }
         Spacer(Modifier.height(6.dp))
         NOutlined("Geri aç / yedekten geri kur", Modifier.fillMaxWidth()) {
             run("Geri yükleniyor", enableScript(pk) + "; " + RETIRE_RESTORE)
         }
+        if (left.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(tr("Silinenlerden kalan veri") + " · " + mb(left.values.sum()))
+            left.forEach { (p, k) -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(p.substringAfterLast('.'), Modifier.weight(1f), style = MonoStyle); Text(mb(k), style = MonoStyle) } }
+            NOutlined("Kalan veriyi de sil", Modifier.fillMaxWidth()) { if (!busy) askLeft = true }
+        }
         if (out.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(out, style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
+    if (askLeft) Confirm("Kalan veri silinsin mi?", tr("Uygulama ayarları telefondan silinir; A yedeğindeki kopya kalır.") + "\n\n" + left.keys.joinToString("\n"), onYes = {
+        askLeft = false; run("Siliniyor", purgeScript(left.keys.toList()))
+    }, onDismiss = { askLeft = false })
     if (askDelete) Confirm(
         "Samsung modülleri silinsin mi?",
         pk.joinToString("\n") { p -> "• " + (cand.firstOrNull { it.first == p }?.second ?: p) } +
-            "\n\nÖnce yedek alınmış olmalı (yoksa atlanır). Ekrandaki ikonlar A'ya alınır; Samsung'un ikon/tema paketine dokunulmaz. Geri kurulabilir.",
+            pk.filter { it in LOOK_MODULES }.joinToString("") { "\n\n⚠ " + tr(LOOK_MODULES.getValue(it)) } +
+            "\n\nÖnce yedek alınmış olmalı (yoksa atlanır). Geri kurulabilir.",
         onYes = {
-            run("Siliniyor", uninstallScript(pk)) {
-                captureIcons(ctx); IconStore.refreshLauncher()
+            val theme = "com.samsung.android.themedesigner" in pk
+            if (!busy) scope.launch {
+                // İkonlar Theme Park silinmeden ÖNCE alınır; alınamazsa silme başlamaz
+                if (theme) {
+                    if (!HookState.active()) { out = tr("Durduruldu: önce LSPosed'da A'yı aç, yoksa ikonlar kaybolur. Hiçbir şey silinmedi."); return@launch }
+                    busy = true; out = tr("Alınıyor…")
+                    captureIcons(ctx)
+                    val have = IconStore.list(ctx).keys
+                    val apps = AppCache.load(ctx)
+                    busy = false
+                    if (apps.count { it.pkg in have } < apps.size * 0.7) {
+                        out = tr("Durduruldu: ikonların çoğu alınamadı. Hiçbir şey silinmedi."); return@launch
+                    }
+                }
+                run("Siliniyor", uninstallScript(pk)) { if (theme) IconStore.refreshLauncher() }
             }
         },
         onDismiss = { askDelete = false },

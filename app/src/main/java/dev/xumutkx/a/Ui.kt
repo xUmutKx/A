@@ -113,7 +113,7 @@ fun NCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
+fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier, icon: ImageVector? = null, image: androidx.compose.ui.graphics.ImageBitmap? = null, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Box(
         modifier
@@ -125,16 +125,39 @@ fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier,
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { Icon(icon, null, Modifier.size(16.dp), tint = if (selected) cs.onPrimary else cs.onSurface); Spacer(Modifier.width(6.dp)) }
-            Text(tr(text), color = if (selected) cs.onPrimary else cs.onSurface, fontFamily = Mono, fontSize = 13.sp)
+            if (image != null) { Icon(image, null, Modifier.size(20.dp), tint = if (selected) cs.onPrimary else cs.onSurface); Spacer(Modifier.width(8.dp)) }
+            else if (icon != null) { Icon(icon, null, Modifier.size(16.dp), tint = if (selected) cs.onPrimary else cs.onSurface); Spacer(Modifier.width(6.dp)) }
+            Text(tr(text), color = if (selected) cs.onPrimary else cs.onSurface, fontFamily = Mono, fontSize = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Düğme ızgarası: aynı gruptaki bütün düğmeler aynı en ve boydadır (en çok 4 sütun, uzun yazıda 2 sütun ve iki satır).
+ * Renk noktası gibi küçük parçalar yan yana kendi boyunda dizilir.
+ */
 @Composable
-fun PillRow(content: @Composable FlowRowScope.() -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+fun PillRow(content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { items, c ->
+        val gap = 8.dp.roundToPx()
+        if (items.isEmpty()) return@Layout layout(c.minWidth, 0) {}
+        val total = c.maxWidth
+        val widest = items.maxOf { it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) }.coerceAtMost(total)
+        fun cell(n: Int) = (total - gap * (n - 1)) / n
+        val small = widest <= 56.dp.roundToPx()
+        val cols = when {
+            small -> ((total + gap) / (widest + gap)).coerceAtLeast(1)
+            items.size == 1 -> 1
+            else -> (minOf(4, items.size) downTo 2).firstOrNull { cell(it) >= widest } ?: 2
+        }
+        val w = if (small || items.size == 1) widest else cell(cols)
+        val h = items.maxOf { it.maxIntrinsicHeight(w) }
+        val placed = items.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(w, h)) }
+        val rows = (items.size + cols - 1) / cols
+        layout(total, rows * h + (rows - 1) * gap) {
+            placed.forEachIndexed { i, p -> p.placeRelative(i % cols * (w + gap), i / cols * (h + gap)) }
+        }
+    }
 }
 
 @Composable
@@ -143,13 +166,13 @@ fun NButton(text: String, modifier: Modifier = Modifier, danger: Boolean = false
     Button(
         onClick = onClick, modifier = modifier, shape = CircleShape,
         colors = ButtonDefaults.buttonColors(containerColor = if (danger) NRed else cs.primary, contentColor = if (danger) Color.White else cs.onPrimary)
-    ) { Text(tr(text), fontFamily = Mono) }
+    ) { Text(tr(text), fontFamily = Mono, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
 @Composable
 fun NOutlined(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = modifier, shape = CircleShape, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-        Text(tr(text), fontFamily = Mono, color = MaterialTheme.colorScheme.onSurface)
+        Text(tr(text), fontFamily = Mono, color = MaterialTheme.colorScheme.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

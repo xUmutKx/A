@@ -55,6 +55,19 @@ object IconStore {
         write(ctx, emptyMap())
     }
 
+    /** Eski sürümlerin yanlışlıkla kaydettiği "robot" ikonlarını siler. */
+    fun purgeDefaults(ctx: Context): Int {
+        var n = 0
+        val all = list(ctx).keys.filter { !it.startsWith("res.") }.mapNotNull { p -> bytes(ctx, p)?.let { p to it } }
+        val same = all.groupingBy { it.second.contentHashCode() }.eachCount()
+        all.forEach { (p, b) ->
+            if ((same[b.contentHashCode()] ?: 0) >= 3) { clear(ctx, p); n++; return@forEach }
+            val bmp = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) ?: return@forEach
+            if (isDefaultIcon(ctx, android.graphics.drawable.BitmapDrawable(ctx.resources, bmp))) { clear(ctx, p); n++ }
+        }
+        return n
+    }
+
     fun bytes(ctx: Context, pkg: String): ByteArray? =
         dir(ctx).listFiles { f -> f.nameWithoutExtension == pkg }?.firstOrNull()?.readBytes()
 

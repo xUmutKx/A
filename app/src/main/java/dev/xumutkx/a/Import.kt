@@ -277,6 +277,7 @@ fun ImportScreen() {
                     else tr("Aktarıldı. Çakışmaması için LSPosed'da OneUIX'i kapat, sonra yeniden başlat.")
                 }
             }
+            RepairCard()
             RetireCard()
             SysIconCard()
             Label(tr("Samsung → A"))

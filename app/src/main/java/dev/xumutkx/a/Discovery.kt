@@ -166,7 +166,8 @@ fun ThemeInventory() {
                         var k = 0
                         val have = IconStore.list(ctx).keys
                         iconPkgs.forEach { p -> if (p !in have) runCatching {
-                            IconStore.saveBitmap(ctx, p, ctx.packageManager.getApplicationIcon(p).toBitmap(192, 192), "none"); k++ } }
+                            val d = ctx.packageManager.getApplicationIcon(p)
+                            if (!isDefaultIcon(ctx, d)) { IconStore.saveBitmap(ctx, p, d.toBitmap(192, 192), "none"); k++ } } }
                         k
                     }
                     overs = IconStore.list(ctx).keys

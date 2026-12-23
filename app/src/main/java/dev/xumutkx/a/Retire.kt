@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
@@ -35,10 +35,10 @@ fun retireCandidates(ctx: Context): List<Pair<String, String>> {
 
 /** Görünümü taşıyan modüller: SystemUI, launcher ya da tema servisine eklenti olarak yüklenirler; silinince o düzen de gider. */
 val LOOK_MODULES = linkedMapOf(
-    "com.samsung.android.themedesigner" to "İkon paketin bunun içinde. A silmeden önce ikonları kendine alır.",
-    "com.samsung.android.qstuner" to "Saat yeri ve gizli ikonlar A'da kalır. Hızlı panel düzeni değişebilir.",
-    "com.samsung.android.app.homestar" to "Izgara, klasör ve son uygulamalar ayarı A'da (Home Up ekranı). Home Up'ın hareket ayarları gider.",
-    "com.samsung.systemui.lockstar" to "Saat düzeni gider; kilit ekranına uzun basıp yeniden ayarla. Gizleme anahtarları A'da (Kilit ekranı).",
+    "com.samsung.android.themedesigner" to "İkonlarını A devralır.",
+    "com.samsung.android.qstuner" to "Saat yerini ve ikon ayarlarını A devralır.",
+    "com.samsung.android.app.homestar" to "Izgara, klasör, animasyon ve son uygulamaları A devralır.",
+    "com.samsung.systemui.lockstar" to "Kilit ekranı parçaları A'da. Saati kilit ekranına uzun basıp ayarla.",
 )
 
 /** Tam yedek: APK'lar (bölünmüşler dahil), uygulama verisi, ayar dökümleri, tema/ikon paketleri ve etkin tema anahtarları. */
@@ -69,18 +69,19 @@ echo "yedek: ${'$'}(ls ${'$'}BK/apks | wc -l) paket · ${'$'}(du -sh ${'$'}BK | 
 """.trimIndent())
 }
 
-fun disableScript(pkgs: List<String>) = Root.global(pkgs.joinToString("; ") { "pm disable-user --user 0 $it; am force-stop $it" } + "; echo tamam")
+fun disableScript(pkgs: List<String>) = keepBar(pkgs.joinToString("; ") { "pm disable-user --user 0 $it; am force-stop $it" } + "; echo tamam")
 fun enableScript(pkgs: List<String>) = Root.global((pkgs.map { "pm enable $it" } + "echo tamam").joinToString("; "))
 
 /** Yedeği olmayanı asla silmez. -k: veriyi tutar, geri yüklemek kolay olur. */
-// Gizli ikonlar ve saat konumu sistem ayarında durur; modül kaldırılırken silinirse geri yazılır.
-fun uninstallScript(pkgs: List<String>) = Root.global(
-    "BL=\$(settings get secure icon_blacklist); CS=\$(settings get secure clock_seconds); " +
-    pkgs.joinToString("; ") {
-        "if ls $RBK/apks/$it/*.apk >/dev/null 2>&1; then pm uninstall -k --user 0 $it >/dev/null 2>&1 && echo \"silindi: $it\" || echo \"silinemedi: $it\"; else echo \"ATLANDI (yedek yok): $it\"; fi"
-    } +
+// Gizli ikonlar ve saat konumu sistem ayarında durur; modül kapanırken/kalkarken silinirse geri yazılır.
+private fun keepBar(body: String) = Root.global(
+    "BL=\$(settings get secure icon_blacklist); CS=\$(settings get secure clock_seconds); " + body +
     "; sleep 3; [ \"\$BL\" != null ] && settings put secure icon_blacklist \"\$BL\"; [ \"\$CS\" != null ] && settings put secure clock_seconds \"\$CS\"; true"
 )
+
+fun uninstallScript(pkgs: List<String>) = keepBar(pkgs.joinToString("; ") {
+    "if ls $RBK/apks/$it/*.apk >/dev/null 2>&1; then pm uninstall -k --user 0 $it >/dev/null 2>&1 && echo \"silindi: $it\" || echo \"silinemedi: $it\"; else echo \"ATLANDI (yedek yok): $it\"; fi"
+})
 
 /** Silinenleri yedekten geri kurar, ayarları ve tema anahtarlarını geri yazar. */
 val RETIRE_RESTORE get() = Root.global("""
@@ -140,7 +141,7 @@ private fun ModuleRow(pkg: String, name: String, size: Pair<Long, Long>?, look: 
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = MaterialTheme.typography.bodyLarge)
-                if (look != null) { Spacer(Modifier.width(6.dp)); Icon(androidx.compose.material.icons.Icons.Rounded.Warning, null, Modifier.size(16.dp), tint = NRed) }
+                if (look != null) { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.Info, null, Modifier.size(16.dp), tint = NRed) }
             }
             Text(if (size == null) "…" else "APK ${mb(size.first)} · ${tr("veri")} ${mb(size.second)}", style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (look != null) Text(tr(look), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -178,6 +179,27 @@ fun RetireCard() {
             busy = false; ver++
         }
     }
+    // Modül kapanmadan/silinmeden ÖNCE yaptığı işi A'ya alır; alınamazsa hiçbir şey yapılmaz
+    suspend fun takeOver(list: List<String>): Boolean {
+        if (list.any { it in LOOK_MODULES } && !HookState.active()) {
+            out = tr("Durduruldu: önce LSPosed'da A'yı aç. Hiçbir şey değişmedi."); return false
+        }
+        busy = true; out = tr("Alınıyor…")
+        try {
+            if ("com.samsung.android.themedesigner" in list) {
+                captureIcons(ctx)
+                val have = IconStore.list(ctx).keys
+                val apps = AppCache.load(ctx)
+                if (apps.count { it.pkg in have } < apps.size * 0.7) {
+                    out = tr("Durduruldu: ikonların çoğu alınamadı. Hiçbir şey değişmedi."); return false
+                }
+            }
+            if ("com.samsung.android.app.homestar" in list) withContext(Dispatchers.IO) {
+                importHomeUpOnce(ctx, true); importHomeUpMoreOnce(ctx, true)
+            }
+        } finally { busy = false }
+        return true
+    }
     val pk = cand.map { it.first }.filter { it in sel }
 
     Label("Samsung'u emekli et")
@@ -188,7 +210,7 @@ fun RetireCard() {
         cand.sortedBy { it.first !in LOOK_MODULES }.forEach { (p, n) ->
             ModuleRow(p, n, sizes[p], LOOK_MODULES[p], p in sel) { sel = if (p in sel) sel - p else sel + p }
         }
-        if (cand.any { it.first in LOOK_MODULES }) Hint("Uyarı işaretli olanlarda yazan düzen silinince değişebilir. Geri kurulabilir.")
+        if (cand.any { it.first in LOOK_MODULES }) Hint("Kapatınca A devralır. Beğenmezsen Geri aç.")
         if (pk.isNotEmpty()) Text(tr("Seçili") + ": ${pk.size} · APK ${mb(pk.sumOf { sizes[it]?.first ?: 0L })} · " + tr("veri") + " ${mb(pk.sumOf { sizes[it]?.second ?: 0L })}", style = MonoStyle)
         Spacer(Modifier.height(8.dp))
         NButton("1 · Tam yedek (APK + veri + tema + ayarlar)", Modifier.fillMaxWidth()) {
@@ -196,7 +218,9 @@ fun RetireCard() {
         }
         Spacer(Modifier.height(6.dp))
         NOutlined("2 · Samsung'dan kapat", Modifier.fillMaxWidth()) {
-            if (pk.isNotEmpty()) run("Kapatılıyor", disableScript(pk))
+            if (pk.isNotEmpty() && !busy) scope.launch {
+                if (takeOver(pk)) run("Kapatılıyor", disableScript(pk)) { Root.exec(REFRESH_ONEUI) }
+            }
         }
         Spacer(Modifier.height(6.dp))
         NOutlined(tr("3 · Seçilenleri sil") + " (${pk.size})", Modifier.fillMaxWidth()) { if (pk.isNotEmpty()) askDelete = true }
@@ -218,24 +242,15 @@ fun RetireCard() {
     if (askDelete) Confirm(
         "Samsung modülleri silinsin mi?",
         pk.joinToString("\n") { p -> "• " + (cand.firstOrNull { it.first == p }?.second ?: p) } +
-            pk.filter { it in LOOK_MODULES }.joinToString("") { "\n\n⚠ " + tr(LOOK_MODULES.getValue(it)) } +
+            pk.filter { it in LOOK_MODULES }.joinToString("") { "\n\n" + tr(LOOK_MODULES.getValue(it)) } +
             "\n\nÖnce yedek alınmış olmalı (yoksa atlanır). Geri kurulabilir.",
         onYes = {
             val theme = "com.samsung.android.themedesigner" in pk
             if (!busy) scope.launch {
-                // İkonlar Theme Park silinmeden ÖNCE alınır; alınamazsa silme başlamaz
-                if (theme) {
-                    if (!HookState.active()) { out = tr("Durduruldu: önce LSPosed'da A'yı aç, yoksa ikonlar kaybolur. Hiçbir şey silinmedi."); return@launch }
-                    busy = true; out = tr("Alınıyor…")
-                    captureIcons(ctx)
-                    val have = IconStore.list(ctx).keys
-                    val apps = AppCache.load(ctx)
-                    busy = false
-                    if (apps.count { it.pkg in have } < apps.size * 0.7) {
-                        out = tr("Durduruldu: ikonların çoğu alınamadı. Hiçbir şey silinmedi."); return@launch
-                    }
+                if (takeOver(pk)) run("Siliniyor", uninstallScript(pk)) {
+                    if (theme) IconStore.refreshLauncher()
+                    Root.exec(REFRESH_ONEUI)
                 }
-                run("Siliniyor", uninstallScript(pk)) { if (theme) IconStore.refreshLauncher() }
             }
         },
         onDismiss = { askDelete = false },

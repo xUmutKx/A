@@ -50,14 +50,18 @@ fun HomeLayout() {
 }
 
 /** Bir kere: yedekteki Home Up ayarlarını A'ya alır. Yedek yoksa dokunmaz. */
-fun importHomeUpOnce(ctx: Context) {
+private const val HU = "com.samsung.android.app.homestar/shared_prefs/com.samsung.android.app.homestar"
+
+/** Home Up'ın o anki ayarı (kuruluysa), yoksa yedekteki. */
+private fun homeUpXml(file: String) = Root.execBlocking("cat /data/data/$HU$file 2>/dev/null || cat /sdcard/A/samsung/$HU$file").out
+
+fun importHomeUpOnce(ctx: Context, force: Boolean = false) {
     val state = ctx.getSharedPreferences("bar", Context.MODE_PRIVATE)
-    if (state.getBoolean("homeup_v1", false)) return
-    val base = "/sdcard/A/samsung/com.samsung.android.app.homestar/shared_prefs/com.samsung.android.app.homestar"
-    val r = Root.execBlocking("cat ${base}_preferences.xml ${base}.v2.preferences.xml")
-    if ("<map>" !in r.out) return
-    fun num(k: String) = Regex("name=\"$k\" value=\"(\\d+)\"").find(r.out)?.groupValues?.get(1)
-    fun yes(k: String) = "name=\"$k\" value=\"true\"" in r.out
+    if (!force && state.getBoolean("homeup_v1", false)) return
+    val xml = homeUpXml("_preferences.xml") + homeUpXml(".v2.preferences.xml")
+    if ("<map>" !in xml) return
+    fun num(k: String) = Regex("name=\"$k\" value=\"(\\d+)\"").find(xml)?.groupValues?.get(1)
+    fun yes(k: String) = "name=\"$k\" value=\"true\"" in xml
     ctx.hookPrefs().edit().apply {
         val hx = num("home_grid_num_cols"); val hy = num("home_grid_num_rows")
         if (hx != null && hy != null) putString("hu_home", "${hx}x$hy")
@@ -73,10 +77,10 @@ fun importHomeUpOnce(ctx: Context) {
 }
 
 /** Bir kere: yedekteki açılış animasyonu, sayfa döngüsü ve bulanıklık ayarı. */
-fun importHomeUpMoreOnce(ctx: Context) {
+fun importHomeUpMoreOnce(ctx: Context, force: Boolean = false) {
     val state = ctx.getSharedPreferences("bar", Context.MODE_PRIVATE)
-    if (state.getBoolean("homeup_v2", false)) return
-    val r = Root.execBlocking("cat /sdcard/A/samsung/com.samsung.android.app.homestar/shared_prefs/com.samsung.android.app.homestar.v2.preferences.xml")
+    if (!force && state.getBoolean("homeup_v2", false)) return
+    val r = Res(0, homeUpXml(".v2.preferences.xml"), "")
     if ("<map>" !in r.out) return
     fun yes(k: String) = "name=\"$k\" value=\"true\"" in r.out
     val anim = Regex("name=\"gesture_gesture-app-open-tuning-data\">([^<]*)<").find(r.out)?.groupValues?.get(1)

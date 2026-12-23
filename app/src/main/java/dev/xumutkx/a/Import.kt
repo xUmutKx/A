@@ -406,7 +406,8 @@ fun HiddenNow() {
     fun name(s: String) = tr(SB_ICONS.firstOrNull { it.first == s }?.second ?: QS_NAMES[s] ?: s)
     Label("Şu an gizli olanlar")
     NCard {
-        val l = icons
+        // Saat konumu bir ikon gizleme değil; "Saat · Pil" bölümünde anahtarı var.
+        val l = icons?.filter { it != "right_clock_position" }
         if (l == null) Hint("Kontrol ediliyor…")
         else {
             if (l.isEmpty() && bars.isBlank()) Hint("Gizlenmiş durum çubuğu ikonu yok.")

@@ -282,7 +282,7 @@ Arama kaydı (+ menüde seçeneği), son aramalarda konum, video 3x/4x, Galaxy S
 
 ## Samsung modüllerini silmeden önce
 
-**Theme Park, QuickStar, Home Up ve LockStar'ı silme.** İkon paketi, saatin yeri, panel, ana ekran ve kilit ekranı düzeni bu eklentilerin içinde çalışır; silinince düzen de gider. A bunları seçili getirmez. Diğerleri silinebilir. Bir şey bozulursa: **İçe aktar → Onarım**. Yedekler `/sdcard/A/samsung` ve `/sdcard/A/snapshots` içinde.
+**Silmeden önce:** A, Theme Park silinirse ikonları önce kendine alır; saat konumunu ve gizli ikonları korur. Home Up ve LockStar'ın ana ekran, klasör, son uygulamalar ve kilit ekranı düzenini A yapamaz; silinince o düzen gider. Bir şey bozulursa: **İçe aktar → Onarım**. Yedekler `/sdcard/A/samsung` ve `/sdcard/A/snapshots` içinde.
 
 ## Güvenlik
 

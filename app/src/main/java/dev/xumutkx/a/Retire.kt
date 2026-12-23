@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
@@ -34,10 +35,10 @@ fun retireCandidates(ctx: Context): List<Pair<String, String>> {
 
 /** Görünümü taşıyan modüller: SystemUI, launcher ya da tema servisine eklenti olarak yüklenirler; silinince o düzen de gider. */
 val LOOK_MODULES = linkedMapOf(
-    "com.samsung.android.themedesigner" to "İkon paketin bunun içinde. Silinirse ikonlar kaybolur.",
-    "com.samsung.android.qstuner" to "Saatin yeri, gizli durum ikonları ve hızlı panel düzeni",
-    "com.samsung.android.app.homestar" to "Ana ekran, klasör ve son uygulamalar düzeni",
-    "com.samsung.systemui.lockstar" to "Kilit ekranı düzeni",
+    "com.samsung.android.themedesigner" to "İkon paketin bunun içinde. A silmeden önce ikonları kendine alır.",
+    "com.samsung.android.qstuner" to "Saat yeri ve gizli ikonlar A'da kalır. Hızlı panel düzeni değişebilir.",
+    "com.samsung.android.app.homestar" to "Ana ekran, klasör ve son uygulamalar düzeni gider. A bunu yapamıyor.",
+    "com.samsung.systemui.lockstar" to "Kilit ekranı düzeni gider. A bunu yapamıyor.",
 )
 
 /** Tam yedek: APK'lar (bölünmüşler dahil), uygulama verisi, ayar dökümleri, tema/ikon paketleri ve etkin tema anahtarları. */
@@ -72,9 +73,14 @@ fun disableScript(pkgs: List<String>) = Root.global(pkgs.joinToString("; ") { "p
 fun enableScript(pkgs: List<String>) = Root.global((pkgs.map { "pm enable $it" } + "echo tamam").joinToString("; "))
 
 /** Yedeği olmayanı asla silmez. -k: veriyi tutar, geri yüklemek kolay olur. */
-fun uninstallScript(pkgs: List<String>) = Root.global(pkgs.joinToString("; ") {
-    "if ls $RBK/apks/$it/*.apk >/dev/null 2>&1; then pm uninstall -k --user 0 $it >/dev/null 2>&1 && echo \"silindi: $it\" || echo \"silinemedi: $it\"; else echo \"ATLANDI (yedek yok): $it\"; fi"
-})
+// Gizli ikonlar ve saat konumu sistem ayarında durur; modül kaldırılırken silinirse geri yazılır.
+fun uninstallScript(pkgs: List<String>) = Root.global(
+    "BL=\$(settings get secure icon_blacklist); CS=\$(settings get secure clock_seconds); " +
+    pkgs.joinToString("; ") {
+        "if ls $RBK/apks/$it/*.apk >/dev/null 2>&1; then pm uninstall -k --user 0 $it >/dev/null 2>&1 && echo \"silindi: $it\" || echo \"silinemedi: $it\"; else echo \"ATLANDI (yedek yok): $it\"; fi"
+    } +
+    "; sleep 3; [ \"\$BL\" != null ] && settings put secure icon_blacklist \"\$BL\"; [ \"\$CS\" != null ] && settings put secure clock_seconds \"\$CS\"; true"
+)
 
 /** Silinenleri yedekten geri kurar, ayarları ve tema anahtarlarını geri yazar. */
 val RETIRE_RESTORE get() = Root.global("""
@@ -134,7 +140,7 @@ private fun ModuleRow(pkg: String, name: String, size: Pair<Long, Long>?, look: 
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = MaterialTheme.typography.bodyLarge)
-                if (look != null) { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.Lock, null, Modifier.size(16.dp), tint = NRed) }
+                if (look != null) { Spacer(Modifier.width(6.dp)); Icon(androidx.compose.material.icons.Icons.Rounded.Warning, null, Modifier.size(16.dp), tint = NRed) }
             }
             Text(if (size == null) "…" else "APK ${mb(size.first)} · ${tr("veri")} ${mb(size.second)}", style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (look != null) Text(tr(look), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -157,7 +163,7 @@ fun RetireCard() {
         sizes = parseSizes(Root.exec(sizeScript(cand.map { it.first })).out)
         left = parseSizes(Root.exec(LEFTOVERS).out).mapValues { it.value.second }.filterValues { it > 0 }
     }
-    var sel by remember { mutableStateOf(cand.map { it.first }.filter { it !in LOOK_MODULES }.toSet()) }
+    var sel by remember { mutableStateOf(cand.map { it.first }.toSet()) }
     var out by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
@@ -176,13 +182,13 @@ fun RetireCard() {
 
     Label("Samsung'u emekli et")
     NCard {
-        Hint("Sıra: 1) Tam yedek  2) Samsung'dan kapat  3) Sil. Silmek yedeği olmayan paketi atlar; görünümü taşıyan modüller seçili gelmez. Veri (-k) kalır, hepsi geri yüklenebilir.")
+        Hint("Sıra: 1) Tam yedek  2) Samsung'dan kapat  3) Sil. Silmek yedeği olmayan paketi atlar; Veri (-k) kalır, hepsi geri yüklenebilir.")
         if (cand.isEmpty()) Hint("Silinebilecek Samsung modülü bulunamadı.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {}
         cand.sortedBy { it.first !in LOOK_MODULES }.forEach { (p, n) ->
             ModuleRow(p, n, sizes[p], LOOK_MODULES[p], p in sel) { sel = if (p in sel) sel - p else sel + p }
         }
-        if (cand.any { it.first in LOOK_MODULES }) Hint("Kilitliler telefonunun şu anki görünümünü taşıyor, seçili gelmez. Diğerleri görünümü değiştirmez.")
+        if (cand.any { it.first in LOOK_MODULES }) Hint("Uyarı işaretli olanlarda yazan düzen silinince değişebilir. Geri kurulabilir.")
         if (pk.isNotEmpty()) Text(tr("Seçili") + ": ${pk.size} · APK ${mb(pk.sumOf { sizes[it]?.first ?: 0L })} · " + tr("veri") + " ${mb(pk.sumOf { sizes[it]?.second ?: 0L })}", style = MonoStyle)
         Spacer(Modifier.height(8.dp))
         NButton("1 · Tam yedek (APK + veri + tema + ayarlar)", Modifier.fillMaxWidth()) {

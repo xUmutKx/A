@@ -344,11 +344,19 @@ fun QuickScreen() {
             NButton(tr("Uygula"), Modifier.weight(1f)) {
                 su(if (hidden.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", hidden.joinToString(",")))
             }
-            NOutlined(tr("Hepsini göster"), Modifier.weight(1f)) { hidden.clear(); su(del(Ns.SECURE, "icon_blacklist")) }
+            NOutlined(tr("Hepsini göster"), Modifier.weight(1f)) { hidden.removeAll { it != "right_clock_position" }
+                su(if (hidden.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", hidden.joinToString(",")))
+            }
         }
     }
     Label(tr("Saat · Pil"))
     NCard {
+        SwitchRow("Saat sağda", tr("Üst çubuktaki saati sol köşeden sağ köşeye, pilin yanına alır."), "right_clock_position" in hidden, Icons.Rounded.Schedule) { on ->
+            val now = (ctx.readSetting(Ns.SECURE, "icon_blacklist") ?: "").split(",").filter { it.isNotBlank() && it != "right_clock_position" }
+            val next = if (on) now + "right_clock_position" else now
+            if (on) hidden.add("right_clock_position") else hidden.remove("right_clock_position")
+            su(if (next.isEmpty()) del(Ns.SECURE, "icon_blacklist") else put(Ns.SECURE, "icon_blacklist", next.joinToString(",")))
+        }
         SettingSwitch(tr("Saniyeyi göster"), Ns.SECURE, "clock_seconds", icon = Icons.Rounded.Timer)
         var iconOnly by remember {
             mutableStateOf((ctx.readSetting(Ns.SYSTEM, "display_battery_percentage") ?: ctx.readSetting(Ns.SYSTEM, "status_bar_show_battery_percent")) != "1")

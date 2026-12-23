@@ -1,0 +1,69 @@
+package dev.xumutkx.a
+
+import android.content.Context
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+
+/** Home Up yerine: ana ekran, klasör ve son uygulamalar (One UI Home'a LSPosed ile). */
+@Composable
+fun HomeLayout() {
+    val prefs = LocalContext.current.hookPrefs()
+    var rev by remember { mutableIntStateOf(0) }
+    fun changed() { rev++; Restart.need("lau_homeup") }
+
+    @Composable
+    fun gridPick(title: String, key: String, options: List<String>) {
+        val cur = remember(rev) { prefs.getString(key, "") ?: "" }
+        Hint(title)
+        PillRow {
+            (listOf("") + options).forEach { o ->
+                Pill(if (o.isEmpty()) "Olduğu gibi" else o, cur == o) { prefs.edit().putString(key, o).apply(); changed() }
+            }
+        }
+    }
+
+    @Composable
+    fun flag(title: String, key: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+        val v = remember(rev) { prefs.getBoolean(key, false) }
+        SwitchRow(title, null, v, icon) { prefs.edit().putBoolean(key, it).apply(); changed() }
+    }
+
+    Label("Ana ekran · son uygulamalar")
+    NCard {
+        Hint("Home Up olmadan çalışır. LSPosed'da A açık olmalı; değişiklikten sonra One UI'ı yenile.")
+        gridPick("Ana ekran ızgarası", "hu_home", listOf("4x5", "4x6", "5x6", "6x6"))
+        gridPick("Uygulama listesi ızgarası", "hu_apps", listOf("4x6", "5x6", "6x6"))
+        flag("Sayfa noktalarını gizle", "hu_dots", Icons.Rounded.MoreHoriz)
+        flag("Klasör simgesinde 4 sütun", "hu_folder4", Icons.Rounded.GridView)
+        flag("Büyük klasör", "hu_bigfolder", Icons.Rounded.Folder)
+        flag("Son uygulamalar: açık olanı ortala", "hu_rec_center", Icons.Rounded.CenterFocusStrong)
+        flag("Son uygulamalar: uygulama adı", "hu_rec_label", Icons.Rounded.Label)
+        flag("Son uygulamalar: arama çubuğu", "hu_rec_search", Icons.Rounded.Search)
+        flag("Son uygulamalar: mini görünüm", "hu_rec_mini", Icons.Rounded.ViewCompact)
+    }
+}
+
+/** Bir kere: yedekteki Home Up ayarlarını A'ya alır. Yedek yoksa dokunmaz. */
+fun importHomeUpOnce(ctx: Context) {
+    val state = ctx.getSharedPreferences("bar", Context.MODE_PRIVATE)
+    if (state.getBoolean("homeup_v1", false)) return
+    val base = "/sdcard/A/samsung/com.samsung.android.app.homestar/shared_prefs/com.samsung.android.app.homestar"
+    val r = Root.execBlocking("cat ${base}_preferences.xml ${base}.v2.preferences.xml")
+    if ("<map>" !in r.out) return
+    fun num(k: String) = Regex("name=\"$k\" value=\"(\\d+)\"").find(r.out)?.groupValues?.get(1)
+    fun yes(k: String) = "name=\"$k\" value=\"true\"" in r.out
+    ctx.hookPrefs().edit().apply {
+        val hx = num("home_grid_num_cols"); val hy = num("home_grid_num_rows")
+        if (hx != null && hy != null) putString("hu_home", "${hx}x$hy")
+        val ax = num("apps_grid_num_cols"); val ay = num("apps_grid_num_rows")
+        if (ax != null && ay != null) putString("hu_apps", "${ax}x$ay")
+        putBoolean("hu_dots", yes("pref_key_home_hide_page_indicator"))
+        putBoolean("hu_bigfolder", yes("pref_key_large_folder"))
+        putBoolean("hu_rec_center", yes("taskchanger_center-running-app"))
+        putBoolean("hu_rec_label", yes("pref_show_app_label"))
+        putBoolean("hu_rec_search", yes("pref_show_search_bar"))
+    }.apply()
+    state.edit().putBoolean("homeup_v1", true).apply()
+}

@@ -148,6 +148,7 @@ fun AppsScreen() {
 
     LazyColumn(Modifier.fillMaxSize(), state = rememberKeptList("apps"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item {
+            HomeLayout()
             HomeUpGestures()
             Label("Uygulamalar")
             OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Uygulama ara…")) }, singleLine = true,

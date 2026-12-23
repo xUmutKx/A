@@ -811,6 +811,7 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
     private fun launcher(cl: ClassLoader) {
         val h = "com.honeyspace.ui"
         safe("icon_over") { IconHooks.install(cl, prefs) }
+        safe("homeup") { HomeUp.install(cl, prefs) }
         if (on("lau_badge")) safe("lau_badge") {
             runCatching {
                 XposedBridge.hookAllMethods(XposedHelpers.findClass("$h.common.iconview.AppShortcutBadgeCreator", cl), "create", XC_MethodReplacement.returnConstant(null))

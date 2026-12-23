@@ -1,0 +1,43 @@
+package dev.xumutkx.a.hook
+
+import android.graphics.Point
+import de.robv.android.xposed.XC_MethodReplacement
+import de.robv.android.xposed.XSharedPreferences
+import de.robv.android.xposed.XposedBridge
+import de.robv.android.xposed.XposedHelpers
+
+/**
+ * Home Up'ın yerine geçer: One UI Home bu ayarları HomeUpDataSourceImpl'den okur.
+ * Yalnızca A'da seçilen alanlar değiştirilir; gerisine dokunulmaz.
+ */
+object HomeUp {
+    private const val IMPL = "com.honeyspace.ui.common.preference.HomeUpDataSourceImpl"
+    private const val DATA = "com.honeyspace.sdk.source.HomeUpDataSource"
+
+    fun install(cl: ClassLoader, prefs: XSharedPreferences) {
+        prefs.reload()
+        fun grid(k: String): Point? = prefs.getString(k, null)?.split('x')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }?.let { Point(it[0], it[1]) }
+        fun on(k: String) = prefs.getBoolean(k, false)
+        var used = false
+        fun over(getter: String, type: String, vararg args: Any) {
+            try {
+                val data = XposedHelpers.newInstance(XposedHelpers.findClass("$DATA\$$type", cl), *args)
+                val flow = XposedHelpers.callStaticMethod(XposedHelpers.findClass("kotlinx.coroutines.flow.StateFlowKt", cl), "MutableStateFlow", data)
+                XposedHelpers.findAndHookMethod(IMPL, cl, getter, XC_MethodReplacement.returnConstant(flow))
+                used = true
+            } catch (t: Throwable) {
+                XposedBridge.log("A[homeup $type]: $t")
+            }
+        }
+        grid("hu_home")?.let { over("getWorkspaceGrid", "WorkspaceGrid", it) }
+        grid("hu_apps")?.let { over("getApplistGrid", "ApplistGrid", it) }
+        if (on("hu_dots")) over("getHideHomePageIndicatorData", "HideHomePageIndicatorData", true)
+        if (on("hu_folder4")) over("getFolderIconGrid", "FolderIconGrid", 4)
+        if (on("hu_bigfolder")) over("getLargeFolder", "LargeFolderData", true, 2, 3, 1, false, false)
+        if (listOf("hu_rec_center", "hu_rec_label", "hu_rec_search", "hu_rec_mini").any { on(it) }) {
+            // etkin, düzen 5 (varsayılan), mini, ortala, ad, döngü, arama, dex
+            over("getTaskChanger", "TaskChangerData", true, 5, on("hu_rec_mini"), on("hu_rec_center"), on("hu_rec_label"), false, on("hu_rec_search"), false)
+        }
+        if (used) over("getEnabled", "HomeUpFeature", true, true)
+    }
+}

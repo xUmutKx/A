@@ -37,7 +37,7 @@ fun retireCandidates(ctx: Context): List<Pair<String, String>> {
 val LOOK_MODULES = linkedMapOf(
     "com.samsung.android.themedesigner" to "İkon paketin bunun içinde. A silmeden önce ikonları kendine alır.",
     "com.samsung.android.qstuner" to "Saat yeri ve gizli ikonlar A'da kalır. Hızlı panel düzeni değişebilir.",
-    "com.samsung.android.app.homestar" to "Ana ekran, klasör ve son uygulamalar düzeni gider. A bunu yapamıyor.",
+    "com.samsung.android.app.homestar" to "Izgara, klasör ve son uygulamalar ayarı A'da (Home Up ekranı). Home Up'ın hareket ayarları gider.",
     "com.samsung.systemui.lockstar" to "Kilit ekranı düzeni gider. A bunu yapamıyor.",
 )
 

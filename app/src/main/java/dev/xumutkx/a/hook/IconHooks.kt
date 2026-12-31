@@ -34,22 +34,26 @@ object IconHooks {
         runCatching {
             prefs.reload()
             val st = prefs.getLong("icon_stamp", 0L)
-            if (st != stamp) { stamp = st; bytes.clear() }
+            if (st != stamp) { stamp = st; synchronized(bytes) { bytes.clear(); failedAt.clear() } }
             map = (prefs.getString("icon_over", "") ?: "").split(',').mapNotNull {
                 val p = it.split('|'); if (p.size == 3) p[0] to (p[1] to p[2]) else null
             }.toMap()
         }
     }
 
+    private val failedAt = HashMap<String, Long>()
+
     private fun load(pkg: String): ByteArray? = synchronized(bytes) {
-        if (bytes.containsKey(pkg)) return bytes[pkg]
+        bytes[pkg]?.let { return it }
+        // Açılışta A'nın sağlayıcısı henüz hazır olmayabilir (kilit açılmadan önce): boş sonucu kalıcı sayma, 15 sn sonra tekrar dene
+        failedAt[pkg]?.let { if (SystemClock.uptimeMillis() - it < 15_000) return null }
         val b = runCatching {
             val app = AndroidAppHelper.currentApplication() ?: return null
             app.contentResolver.openFileDescriptor(Uri.parse("content://dev.xumutkx.a.icons/$pkg"), "r")?.use { fd ->
                 java.io.FileInputStream(fd.fileDescriptor).readBytes()
             }
         }.getOrNull()
-        bytes[pkg] = b
+        if (b != null) { bytes[pkg] = b; failedAt.remove(pkg) } else failedAt[pkg] = SystemClock.uptimeMillis()
         b
     }
 
@@ -111,22 +115,27 @@ object IconHooks {
         runCatching { installRes(prefs) }
         runCatching {
             val la = android.content.pm.LauncherActivityInfo::class.java
-            for (n in listOf("getIcon", "getBadgedIcon")) hook(la, n) { (it.thisObject as android.content.pm.LauncherActivityInfo).componentName.packageName }
+            // semGetBadgedIconForIconTray: One UI Home ikonları bununla alır (ikon tepsisi / tema)
+            for (n in listOf("getIcon", "getBadgedIcon", "semGetBadgedIconForIconTray")) hook(la, n) { (it.thisObject as android.content.pm.LauncherActivityInfo).componentName.packageName }
         }
         runCatching {
             hook(PackageItemInfo::class.java, "loadIcon") { (it.thisObject as PackageItemInfo).packageName }
         }
         runCatching {
             val pm = Class.forName("android.app.ApplicationPackageManager")
-            for (n in listOf("getActivityIcon", "getApplicationIcon", "getUserBadgedIcon")) hook(pm, n) { p ->
+            // sem…ForIconTray ve loadItemIcon: Samsung'un tema/ikon tepsisi yolları (Ayarlar, SystemUI, launcher)
+            for (n in listOf("getActivityIcon", "getApplicationIcon", "semGetActivityIconForIconTray", "semGetApplicationIconForIconTray",
+                "loadItemIcon", "loadUnbadgedItemIcon")) hook(pm, n) { p ->
                 when (val a = p.args.firstOrNull()) {
                     is ComponentName -> a.packageName
                     is android.content.Intent -> a.component?.packageName ?: a.`package`
-                    is ApplicationInfo -> a.packageName
+                    is PackageItemInfo -> a.packageName
                     is String -> a
                     else -> null
                 }
             }
+            // semGetDrawableForIconTray(icon, mode, packageName, density): tepsi çerçevesi bizim ikonu ezmesin
+            hook(pm, "semGetDrawableForIconTray") { p -> p.args.getOrNull(2) as? String }
         }
     }
 }

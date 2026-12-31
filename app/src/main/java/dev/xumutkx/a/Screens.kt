@@ -411,8 +411,21 @@ fun QuickScreen() {
     StatusIcons()
     Label(tr("Saat · Pil"))
     NCard {
-        SwitchRow("Saat sağda", tr("Üst çubuktaki saati sol köşeden sağ köşeye, pilin yanına alır."), "right_clock_position" in Blacklist.list, Icons.Rounded.Schedule) { on ->
-            Blacklist.set("right_clock_position", on); su(Blacklist.cmd())
+        Text(tr("Saatin yeri"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
+        val pos = when { "right_clock_position" in Blacklist.list -> "right_clock_position"; "middle_clock_position" in Blacklist.list -> "middle_clock_position"; else -> "left_clock_position" }
+        PillRow {
+            listOf("left_clock_position" to "Sol", "middle_clock_position" to "Orta", "right_clock_position" to "Sağ").forEach { (k, n) ->
+                Pill(tr(n), pos == k, icon = Icons.Rounded.Schedule) {
+                    listOf("left_clock_position", "middle_clock_position", "right_clock_position").forEach { Blacklist.set(it, it == k) }
+                    su(Blacklist.cmd())
+                }
+            }
+        }
+        SwitchRow("Saatin yanında tarih", null, "slimindicator_show_date" in Blacklist.list, Icons.Rounded.CalendarToday) { on ->
+            Blacklist.set("slimindicator_show_date", on); su(Blacklist.cmd())
+        }
+        SwitchRow("ÖÖ / ÖS göster", null, "slimindicator_show_ampm" in Blacklist.list, Icons.Rounded.WbSunny) { on ->
+            Blacklist.set("slimindicator_show_ampm", on); su(Blacklist.cmd())
         }
         var secs by remember { mutableStateOf(ctx.readSetting(Ns.SECURE, "clock_seconds") == "1" || "slimindicator_show_seconds" in Blacklist.list) }
         SwitchRow("Saniyeyi göster", null, secs, Icons.Rounded.Timer) { on ->
@@ -432,6 +445,7 @@ fun QuickScreen() {
         SettingSwitch(tr("Ağ hızı (Samsung)"), Ns.SYSTEM, "show_network_speed", icon = Icons.Rounded.Speed)
         SettingSwitch(tr("Bildirim ikonları (Samsung)"), Ns.SYSTEM, "status_bar_show_notification_icon", icon = Icons.Rounded.Notifications)
     }
+    QsGridCard()
     QsIconSection()
     Label("Panel renkleri (Hex)")
     HexScreen(standalone = false)
@@ -457,6 +471,29 @@ fun QuickScreen() {
             Pill(tr("Hızlı ayarlar")) { su("cmd statusbar expand-settings") }
             Pill(tr("Kapat")) { su("cmd statusbar collapse") }
             Pill("SystemUI yenile") { su(SYSUI_RESTART) }
+        }
+    }
+}
+
+/**
+ * QuickStar "Hızlı panel düğme düzeni": One UI bunu global quickstar_qs_tile_layout_custom_matrix (aç/kapa) ve
+ * quickstar_qs_tile_layout_custom_matrix_width (0 geniş … 10 dar) ile okur. Düğme daraldıkça satıra daha çok sığar.
+ */
+@Composable
+fun QsGridCard() {
+    val ctx = LocalContext.current
+    val su = rememberSu()
+    var on by remember { mutableStateOf(ctx.readSetting(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix") == "1") }
+    val w = remember { (ctx.readSetting(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix_width")?.toIntOrNull() ?: -1).let { if (it in 0..10) it else 7 } }
+    Label(tr("Hızlı panel düğmeleri"))
+    NCard {
+        SwitchRow("Düğme sayısını değiştir", tr("Açınca aşağıdaki ayara göre bir satıra daha çok ya da daha az düğme sığar."), on, Icons.Rounded.GridView) {
+            on = it
+            su(put(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix", if (it) "1" else "0") +
+                (if (it) "; " + put(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix_width", "$w") else ""))
+        }
+        if (on) ValueSlider(tr("Düğme genişliği (sağa = daha çok düğme)"), w.toFloat(), 0f..10f, steps = 9, fmt = { "${it.roundToInt()}" }, onChange = {}) {
+            su(put(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix_width", "${it.roundToInt()}"))
         }
     }
 }

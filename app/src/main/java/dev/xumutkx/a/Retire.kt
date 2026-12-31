@@ -181,8 +181,12 @@ fun RetireCard() {
     }
     // Modül kapanmadan/silinmeden ÖNCE yaptığı işi A'ya alır; alınamazsa hiçbir şey yapılmaz
     suspend fun takeOver(list: List<String>): Boolean {
-        if (list.any { it in LOOK_MODULES } && !HookState.active()) {
-            out = tr("Durduruldu: önce LSPosed'da A'yı aç. Hiçbir şey değişmedi."); return false
+        if (list.any { it in LOOK_MODULES } && !HookState.anywhere(ctx)) {
+            out = when (HookState.systemUi(ctx)) {
+                HookState.Sui.GUARD_OFF -> tr("Durduruldu: SystemUI kancaları çökme koruması yüzünden kapalı. Kendini test et → Kancaları yeniden aç. Hiçbir şey değişmedi.")
+                else -> tr("Durduruldu: LSPosed'da A açık değil ya da kapsamda Sistem kullanıcı arayüzü seçili değil. Seç, yeniden başlat. Hiçbir şey değişmedi.")
+            }
+            return false
         }
         busy = true; out = tr("Alınıyor…")
         try {

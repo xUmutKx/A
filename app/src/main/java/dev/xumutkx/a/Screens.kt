@@ -456,7 +456,7 @@ fun QuickScreen() {
             Pill(tr("Bildirimler")) { su("cmd statusbar expand-notifications") }
             Pill(tr("Hızlı ayarlar")) { su("cmd statusbar expand-settings") }
             Pill(tr("Kapat")) { su("cmd statusbar collapse") }
-            Pill("SystemUI yenile") { su("pkill -f com.android.systemui") }
+            Pill("SystemUI yenile") { su(SYSUI_RESTART) }
         }
     }
 }
@@ -471,7 +471,7 @@ val ACTIONS = listOf(
     Act("Bootloader", "reboot bootloader", true),
     Act("Download modu (Samsung)", "reboot download", true),
     Act("Kapat", "reboot -p", true),
-    Act("SystemUI yenile", "pkill -f com.android.systemui"),
+    Act("SystemUI yenile", SYSUI_RESTART),
     Act("Ekranı kilitle", "input keyevent 223"),
     Act("Ekran görüntüsü", "input keyevent 120"),
     Act("Son uygulamalar", "input keyevent 187"),

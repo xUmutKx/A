@@ -1,6 +1,7 @@
 package dev.xumutkx.a.hook
 
 import android.graphics.Point
+import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XC_MethodReplacement
 import de.robv.android.xposed.XSharedPreferences
 import de.robv.android.xposed.XposedBridge
@@ -22,8 +23,22 @@ object HomeUp {
         fun over(getter: String, type: String, vararg args: Any) {
             try {
                 val data = XposedHelpers.newInstance(XposedHelpers.findClass("$DATA\$$type", cl), *args)
-                val flow = XposedHelpers.callStaticMethod(XposedHelpers.findClass("kotlinx.coroutines.flow.StateFlowKt", cl), "MutableStateFlow", data)
-                XposedHelpers.findAndHookMethod(IMPL, cl, getter, XC_MethodReplacement.returnConstant(flow))
+                val flow = runCatching { XposedHelpers.callStaticMethod(XposedHelpers.findClass("kotlinx.coroutines.flow.StateFlowKt", cl), "MutableStateFlow", data) }.getOrNull()
+                if (flow != null) XposedHelpers.findAndHookMethod(IMPL, cl, getter, XC_MethodReplacement.returnConstant(flow))
+                else {
+                    // kotlinx karıştırılmışsa: Samsung'un döndürdüğü akışın sınıfından, içinde bizim değerimiz olan bir kopya kur
+                    var mine: Any? = null
+                    XposedHelpers.findAndHookMethod(IMPL, cl, getter, object : XC_MethodHook() {
+                        override fun afterHookedMethod(p: MethodHookParam) {
+                            val r = p.result ?: return
+                            mine?.let { p.result = it; return }
+                            val k = r.javaClass.declaredConstructors.firstOrNull { it.parameterTypes.size == 1 && it.parameterTypes[0] == Any::class.java } ?: return
+                            k.isAccessible = true
+                            mine = runCatching { k.newInstance(data) }.getOrNull()
+                            mine?.let { p.result = it }
+                        }
+                    })
+                }
                 used = true
             } catch (t: Throwable) {
                 XposedBridge.log("A[homeup $type]: $t")

@@ -26,6 +26,27 @@ import java.util.Locale
 /** LSPosed modülü aktifken Hook sınıfı bunu true döndürecek şekilde değiştirir. */
 object HookState {
     @JvmStatic fun active(): Boolean = System.getProperty("a.hook.never") == "x"
+
+    enum class Sui { ON, GUARD_OFF, OLD, NONE }
+
+    /**
+     * SystemUI'da A'nın kancaları bu sürümle çalışıyor mu? Hook, SystemUI her açıldığında
+     * a_guard dosyasına APK yolunu ve açık/kapalı durumunu yazar; root ile okunur.
+     * A'nın kendisi LSPosed kapsamında seçili olmasa da doğru sonuç verir.
+     */
+    suspend fun systemUi(ctx: Context): Sui {
+        val l = Root.exec(Root.global("cat $SUI_GUARD 2>/dev/null")).out.lines()
+        if (l.size < 2 || l[0].isBlank()) return Sui.NONE
+        if (l[1].trim() == "off") return Sui.GUARD_OFF
+        val src = ctx.applicationInfo.sourceDir
+        return if (l[0].trim() == src || l[0].trim() == "null" || l[0].trim().substringBeforeLast('/') == src.substringBeforeLast('/')) Sui.ON else Sui.OLD
+    }
+
+    /** LSPosed modülü bir yerde çalışıyor mu: A'nın kendi süreci ya da SystemUI. */
+    suspend fun anywhere(ctx: Context): Boolean = active() || systemUi(ctx).let { it == Sui.ON || it == Sui.OLD }
+
+    /** Çökme koruması kapattıysa sayacı silip SystemUI'ı yeniden başlatır. */
+    const val UNGUARD = SYSUI_RESTART
 }
 
 @Suppress("DEPRECATION")
@@ -219,7 +240,7 @@ fun LsposedScreen() {
         Hint("LSPosed Manager → Modüller → A'yı aç. Kapsam: Sistem çerçevesi, Sistem UI, Ayarlar. Değişiklikler ilgili uygulama yeniden başlayınca uygulanır.")
         PillRow {
             Pill("One UI yenile") { su(REFRESH_ONEUI) }
-            Pill("SystemUI yenile") { su("pkill -f com.android.systemui") }
+            Pill("SystemUI yenile") { su(SYSUI_RESTART) }
             Pill("Ayarları yeniden başlat") { su("am force-stop com.android.settings") }
             Pill("Hızlı yeniden başlat") { su("setprop ctl.restart zygote") }
             Pill("Tüm hook'ları kapat") { askOff = true }

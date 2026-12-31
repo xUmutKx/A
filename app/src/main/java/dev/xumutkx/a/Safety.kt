@@ -67,9 +67,16 @@ val PANIC_CMD = "settings delete global policy_control; wm size reset; wm densit
     "for o in \$(cmd overlay list | grep -o 'com.android.shell:AHex_[A-Za-z0-9_]*'); do cmd overlay disable --user current \$o; done; " +
     "for o in \$(cmd overlay list | grep -o 'com.android.shell:AMy_[A-Za-z0-9_]*'); do cmd overlay disable --user current \$o; done; true"
 
+/**
+ * SystemUI'ı bilerek yeniden başlatır. Önce çökme korumasının sayacını siler: yoksa A'nın kendi
+ * yenilemeleri (90 sn'de 4 kez) çökme döngüsü sanılır ve SystemUI kancaları kalıcı kapanır.
+ */
+const val SUI_GUARD = "/data/user_de/0/com.android.systemui/a_guard"
+const val SYSUI_RESTART = "(nsenter -t 1 -m -- rm -f $SUI_GUARD || rm -f $SUI_GUARD) 2>/dev/null; pkill -f com.android.systemui"
+
 /** One UI'ın arayüz parçalarını (panel, launcher, ayarlar) yeniden başlatır. */
 const val REFRESH_ONEUI = "am force-stop com.sec.android.app.launcher; am force-stop com.google.android.apps.nexuslauncher; " +
-    "am force-stop com.android.settings; pkill -f com.android.systemui; true"
+    "am force-stop com.android.settings; " + SYSUI_RESTART + "; true"
 
 // ───────────────────────── KALDIĞIN YER ─────────────────────────
 

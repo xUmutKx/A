@@ -15,13 +15,13 @@ object QuickStarless {
         val c = XposedHelpers.findClass(MEDIATOR, cl)
         fun answer(method: String, value: (String) -> Boolean) = XposedBridge.hookAllMethods(c, method, object : XC_MethodHook() {
             override fun afterHookedMethod(p: MethodHookParam) {
-                runCatching {
-                    val helper = XposedHelpers.getObjectField(p.thisObject, "mSettingsHelper")
-                    val list = XposedHelpers.callMethod(helper, "getIconBlacklist") as? String ?: return
-                    p.result = value(list)
-                }
+                // Önce SystemUI'ın kendi yardımcısı; alan adı değişmişse doğrudan sistem ayarı
+                val list = runCatching { XposedHelpers.callMethod(XposedHelpers.getObjectField(p.thisObject, "mSettingsHelper"), "getIconBlacklist") as? String }.getOrNull()
+                    ?: runCatching { android.provider.Settings.Secure.getString(android.app.AndroidAppHelper.currentApplication().contentResolver, "icon_blacklist") }.getOrNull()
+                    ?: return
+                runCatching { p.result = value(list) }
             }
-        })
+        }).also { if (it.isEmpty()) XposedBridge.log("A[qs_less]: $method bulunamadı") }
         answer("isLeftClockPosition") { "right_clock_position" !in it && "middle_clock_position" !in it }
         answer("isMiddleClockPosition") { "middle_clock_position" in it }
         answer("isRightClockPosition") { "right_clock_position" in it }

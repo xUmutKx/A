@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 data class Mod(val id: String, val title: String, val sub: String, val icon: ImageVector)
 
@@ -307,6 +308,11 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
         }.take(60)
     }
 
+    // SystemUI kancaları çökme koruması yüzünden kapandıysa ya da yeni sürüm yeniden başlatma bekliyorsa ana ekranda söyle
+    var sui by remember { mutableStateOf<HookState.Sui?>(null) }
+    val scopeH = rememberCoroutineScope()
+    LaunchedEffect(root) { if (root == true) sui = HookState.systemUi(ctx) }
+
     LazyVerticalGrid(
         state = rememberKeptGrid("home"),
         columns = GridCells.Fixed(2),
@@ -315,6 +321,14 @@ fun Home(root: Boolean?, dark: Boolean, setDark: (Boolean) -> Unit, open: (Strin
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize().navigationBarsPadding()
     ) {
+        if (sui == HookState.Sui.GUARD_OFF) item(span = { GridItemSpan(2) }) {
+            NCard {
+                Hint("SystemUI kancaları kapalı: SystemUI kısa sürede çok kez yeniden başladı. Saat, kilit ekranı ve ikon ayarları bu yüzden çalışmıyor.")
+                NButton("Kancaları yeniden aç", Modifier.fillMaxWidth()) {
+                    scopeH.launch { Root.exec(HookState.UNGUARD); delay(6000); sui = HookState.systemUi(ctx) }
+                }
+            }
+        }
         item(span = { GridItemSpan(2) }) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -23,6 +23,7 @@ fun CheckScreen() {
     val scope = rememberCoroutineScope()
     var list by remember { mutableStateOf<List<Check>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
+    var guard by remember { mutableStateOf(false) }
 
     fun run() = scope.launch {
         busy = true; list = emptyList()
@@ -46,7 +47,19 @@ fun CheckScreen() {
         bridge("Camera Assistant", "call", Bridge.CAM, "get", "450020000", "as=${Bridge.CAM_ASSIST}")
         bridge("Thermal Guardian", "sem", Bridge.HEALTH, "new", "getThermalThrottlingDelta")
         list = list + Check("Erişilebilirlik servisi (kurallar, ses paneli)", ctx.a11yOn(), "")
-        list = list + Check("LSPosed modülü", HookState.active(), "")
+        sh("LSPosed kurulu", Root.global("ls -d /data/adb/lspd 2>/dev/null"))
+        val sui = HookState.systemUi(ctx)
+        guard = sui == HookState.Sui.GUARD_OFF
+        list = list + Check("LSPosed · SystemUI kancaları", sui == HookState.Sui.ON || sui == HookState.Sui.OLD, when (sui) {
+            HookState.Sui.ON -> tr("çalışıyor")
+            HookState.Sui.GUARD_OFF -> tr("çökme koruması kapattı. Aşağıdan yeniden aç.")
+            HookState.Sui.OLD -> tr("çalışıyor (güncellemeden sonra yeniden başlatmadıysan eski sürüm olabilir)")
+            HookState.Sui.NONE -> tr("yüklenmemiş: LSPosed → A → kapsamda Sistem kullanıcı arayüzü, sonra yeniden başlat")
+        })
+        list = list + Check("LSPosed · A uygulaması kapsamda", HookState.active(), if (HookState.active()) "" else tr("isteğe bağlı; SystemUI çalışıyorsa sorun değil"))
+        sh("LSPosed · A'nın yüklendiği uygulamalar", Root.global("grep -h 'A\\[load\\]' /data/adb/lspd/log/*.log 2>/dev/null | sed 's/.*A\\[load\\]: //' | cut -d' ' -f1 | sort -u | tr '\\n' ' '"))
+        val errs = Root.exec(Root.global("grep -h 'A\\[' /data/adb/lspd/log/*.log 2>/dev/null | grep -v 'A\\[load\\]' | tail -n 12")).out.trim()
+        list = list + Check("LSPosed · son hatalar", errs.isBlank(), errs.ifBlank { tr("yok") }.take(1200))
         busy = false
     }
     LaunchedEffect(Unit) { run() }
@@ -60,6 +73,13 @@ fun CheckScreen() {
                 ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("A",
                     "${android.os.Build.MODEL} · SDK ${android.os.Build.VERSION.SDK_INT}\n" + list.joinToString("\n") { (if (it.ok) "OK   " else "HATA ") + it.name + " · " + it.detail }))
             }
+        }
+    }
+    if (guard) {
+        Spacer(Modifier.height(10.dp))
+        NCard {
+            Hint("SystemUI kısa sürede çok kez yeniden başladığı için A kancalarını kapattı. Bu yüzden saat, kilit ekranı ve ikon ayarları çalışmıyor.")
+            NButton("Kancaları yeniden aç", Modifier.fillMaxWidth()) { scope.launch { Root.exec(HookState.UNGUARD); kotlinx.coroutines.delay(6000); run() } }
         }
     }
     Spacer(Modifier.height(10.dp))

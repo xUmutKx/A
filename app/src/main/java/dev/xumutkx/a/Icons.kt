@@ -79,7 +79,7 @@ fun cmdIcon(cmd: String?): ImageVector = when (cmd) {
     "reboot bootloader" -> Icons.Rounded.Memory
     "reboot download" -> Icons.Rounded.Download
     "reboot -p" -> Icons.Rounded.PowerSettingsNew
-    "pkill -f com.android.systemui" -> Icons.Rounded.Refresh
+    SYSUI_RESTART, "pkill -f com.android.systemui" -> Icons.Rounded.Refresh
     "input keyevent 223" -> Icons.Rounded.Lock
     "input keyevent 120" -> Icons.Rounded.Screenshot
     "input keyevent 187" -> Icons.Rounded.Layers

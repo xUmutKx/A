@@ -24,6 +24,8 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
     private fun int(k: String, d: Int): Int { prefs.reload(); return prefs.getString(k, null)?.toIntOrNull() ?: d }
 
     override fun handleLoadPackage(lp: XC_LoadPackage.LoadPackageParam) {
+        // Kendini test et ekranı bu satırlardan A'nın hangi uygulamalara yüklendiğini gösterir
+        if (lp.isFirstApplication && lp.packageName in LOGGED) XposedBridge.log("A[load]: ${lp.packageName} ${lp.processName}")
         when (lp.packageName) {
             "dev.xumutkx.a" -> safe("self") {
                 XposedHelpers.findAndHookMethod("dev.xumutkx.a.HookState", lp.classLoader, "active", XC_MethodReplacement.returnConstant(true))
@@ -55,7 +57,7 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
             "com.samsung.android.dialer", "com.samsung.android.incallui", "com.samsung.android.app.telephonyui" -> {
                 XposedBridge.log("A[load]: ${lp.packageName} call_rec=${on("call_rec")}")
                 if (on("call_rec")) safe("call_rec") {
-                    cscString(lp.classLoader, { it == "CscFeature_VoiceCall_ConfigRecording" }) { if (on("call_rec_menu")) "RecordingAllowedByMenu" else "RecordingAllowed" }
+                    cscString(lp.classLoader, { it.endsWith("VoiceCall_ConfigRecording") }) { if (on("call_rec_menu")) "RecordingAllowedByMenu" else "RecordingAllowed" }
                     XposedBridge.log("A[call_rec]: aktif ${lp.packageName}")
                 }
                 if (lp.packageName == "com.samsung.android.dialer") {
@@ -694,12 +696,22 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
     }
 
     /** SemCscFeature.getString(key[, def]) sonucunu koşula göre değiştirir. */
+    /**
+     * CSC özelliğini değiştirir. One UI 7+ bazı anahtarları SIM yuvasıyla (int ilk argüman) ya da
+     * SemCarrierFeature üzerinden sorar; bu yüzden anahtar herhangi bir String argümanda aranır.
+     */
     private fun cscString(cl: ClassLoader, match: (String) -> Boolean, value: () -> String) {
-        val c = XposedHelpers.findClass("com.samsung.android.feature.SemCscFeature", cl)
         val h = object : XC_MethodHook() {
-            override fun afterHookedMethod(p: MethodHookParam) { val k = p.args[0] as? String ?: return; if (match(k)) p.result = value() }
+            override fun afterHookedMethod(p: MethodHookParam) {
+                if (p.method.let { it is java.lang.reflect.Method && it.returnType != String::class.java }) return
+                if (p.args.any { it is String && "Feature_" in it && (match(it) || match(it.replace("CarrierFeature_", "CscFeature_"))) }) p.result = value()
+            }
         }
-        XposedBridge.hookAllMethods(c, "getString", h)
+        var n = 0
+        listOf("com.samsung.android.feature.SemCscFeature", "com.samsung.android.feature.SemCarrierFeature").forEach { name ->
+            runCatching { n += XposedBridge.hookAllMethods(XposedHelpers.findClass(name, cl), "getString", h).size }
+        }
+        if (n == 0) throw ClassNotFoundException("SemCscFeature/SemCarrierFeature")
     }
 
     private fun sketchbook(cl: ClassLoader) {
@@ -900,6 +912,9 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
             "isSupportSTTAutoDetectLanguage", "isSupportedDeviceMode").forEach { t("com.samsung.android.support.senl.nt.base.common.ai.common.Features", it) }
         t("com.samsung.android.support.senl.nt.model.utils.FeatureUtils", "isMathHelperSupported")
     }
+
+    private val LOGGED = setOf("android", "com.android.systemui", "com.sec.android.app.launcher", "com.android.settings",
+        "com.samsung.android.dialer", "com.samsung.android.incallui", "com.samsung.android.app.telephonyui", "dev.xumutkx.a")
 
     private inline fun safe(name: String, block: () -> Unit) {
         try { block() } catch (t: Throwable) { XposedBridge.log("A[$name]: ${t.javaClass.simpleName}: ${t.message}") }

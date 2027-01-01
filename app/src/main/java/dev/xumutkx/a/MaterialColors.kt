@@ -221,7 +221,7 @@ private fun Dot(color: Int, selected: Boolean = false, size: Int = 36, onClick: 
 
 /** Ton, doygunluk, parlaklık ve HEX ile serbest renk seçimi. */
 @Composable
-private fun ColorDialog(title: String, start: Int, onReset: (() -> Unit)?, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+internal fun ColorDialog(title: String, start: Int, onReset: (() -> Unit)?, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(start, it) } }
     var h by remember { mutableFloatStateOf(hsv[0]) }
     var s by remember { mutableFloatStateOf(hsv[1]) }

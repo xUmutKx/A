@@ -40,6 +40,18 @@ object IconStore {
         save(ctx, pkg, o.toByteArray(), "png", effect)
     }
 
+    /** Toplu kayıt: liste ve damga bir kez yazılır. */
+    fun saveAll(ctx: Context, m: Map<String, Bitmap>) {
+        if (m.isEmpty()) return
+        val old = dir(ctx).listFiles().orEmpty().groupBy { it.nameWithoutExtension }
+        m.forEach { (pkg, b) ->
+            old[pkg]?.forEach { it.delete() }
+            File(dir(ctx), "$pkg.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        val cur = list(ctx)
+        write(ctx, cur + m.keys.associateWith { Over(it, cur[it]?.effect ?: "none", "png") })
+    }
+
     fun setEffect(ctx: Context, pkg: String, effect: String) {
         val m = list(ctx); val o = m[pkg] ?: return
         write(ctx, m + (pkg to o.copy(effect = effect)))
@@ -57,6 +69,9 @@ object IconStore {
 
     /** Eski sürümlerin yanlışlıkla kaydettiği "robot" ikonlarını siler. */
     fun purgeDefaults(ctx: Context): Int {
+        // Bir kez: aynı ikonu bilerek 3+ uygulamaya vermek artık mümkün, onlar silinmesin
+        if (Rules.flag(ctx, "icons_purged")) return 0
+        Rules.setFlag(ctx, "icons_purged", true)
         var n = 0
         val all = list(ctx).keys.filter { !it.startsWith("res.") }.mapNotNull { p -> bytes(ctx, p)?.let { p to it } }
         val same = all.groupingBy { it.second.contentHashCode() }.eachCount()

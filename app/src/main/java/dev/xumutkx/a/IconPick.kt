@@ -13,7 +13,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,7 +89,7 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
     var fx by remember { mutableStateOf(over?.effect ?: "none") }
     var design by remember { mutableStateOf(Design()) }
     var packOpen by remember { mutableStateOf(false) }
-    var packPick by remember { mutableStateOf<String?>(null) }
+    var src by remember { mutableStateOf("") }                      // hazır kaynak: orig / fg / mono
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
 
@@ -111,6 +112,7 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
         scope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val a = anim; val f = frames; val b = base
+                if (a == null && !design.isDefault) LastDesign.d = design
                 when {
                     a != null -> IconStore.save(ctx, pkg, a, animExt, fx)
                     f != null && f.isNotEmpty() -> IconStore.save(ctx, pkg, encodeFrames(f, design, 125), "vid", fx)
@@ -133,13 +135,14 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
                 val s = 256f / maxOf(info.size.width, info.size.height); if (s < 1f) dec.setTargetSize((info.size.width * s).toInt(), (info.size.height * s).toInt())
             }.copy(Bitmap.Config.ARGB_8888, false); anim = null; frames = null
         }
+        src = ""
     }
-    val pickImg = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null && pickImage(uri).isSuccess) applyNow(false) }
+    val pickImg = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) note = if (pickImage(uri).isSuccess) tr("Seçildi. Düzenle, sonra UYGULA.") else tr("Resim okunamadı.") }
     val pickVid = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             note = tr("Video kareleri çıkarılıyor…")
             val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { videoFrames(ctx, uri) }
-            if (f.isEmpty()) note = tr("Video okunamadı.") else { frames = f; anim = null; base = null; applyNow(false) }
+            if (f.isEmpty()) note = tr("Video okunamadı.") else { frames = f; anim = null; base = null; src = ""; note = tr("Seçildi. Düzenle, sonra UYGULA.") }
         }
     }
 
@@ -155,7 +158,12 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
         title = { Text(label, fontFamily = Mono, maxLines = 1) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(110.dp).pointerInput(anim == null) {
+                    if (anim == null) detectTransformGestures { _, pan, zoom, _ ->
+                        val side = 84.dp.toPx()
+                        design = design.copy(x = (design.x + pan.x / side).coerceIn(-0.5f, 0.5f), y = (design.y + pan.y / side).coerceIn(-0.5f, 0.5f), scale = (design.scale * zoom).coerceIn(0.3f, 1.8f))
+                    }
+                }, contentAlignment = Alignment.Center) {
                     val m = Modifier.size(84.dp).graphicsLayer {
                         when (fx) {
                             "pulse" -> { val s = 1f + 0.08f * Math.sin(ph.toDouble() * 2).toFloat(); scaleX = s; scaleY = s }
@@ -172,25 +180,23 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
                         base != null -> Image(remember(base, design) { applyDesign(base!!, design).asImageBitmap() }, label, m)
                     }
                 }
+                NButton("İkon paketinden seç", Modifier.fillMaxWidth()) { packOpen = true }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NOutlined("Galeri", Modifier.weight(1f)) { pickImg.launch("image/*") }
+                    NOutlined("Video", Modifier.weight(1f)) { pickVid.launch("video/*") }
+                }
+                if (!res) PillRow {
+                    listOf("orig" to "Kendi ikonu", "fg" to "Ön katman", "mono" to "Tek renk").forEach { (k, n) ->
+                        Pill(n, src == k) { scope.launch {
+                            val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { iconLayer(ctx, pkg, k) }
+                            if (b == null) note = tr("Bu uygulamada bu katman yok.") else { base = b; anim = null; frames = null; src = k; note = "" }
+                        } }
+                    }
+                }
                 if (anim == null) DesignControls(design) { design = it }
                 if (!res) {
-                    Text(tr("Efekt"), style = MonoStyle)
+                    Text(tr("Hareket"), style = MonoStyle)
                     PillRow { IconStore.EFFECTS.forEach { (k, n) -> Pill(n, fx == k) { fx = k } } }
-                }
-                NOutlined(tr("Galeriden seç (PNG · WebP · GIF)"), Modifier.fillMaxWidth()) { pickImg.launch("image/*") }
-                NOutlined(tr("Videodan hareketli ikon"), Modifier.fillMaxWidth()) { pickVid.launch("video/*") }
-                NOutlined(tr(if (packOpen) "İkon paketi: kapat" else "İkon paketinden seç"), Modifier.fillMaxWidth()) { packOpen = !packOpen; packPick = null }
-                if (packOpen) {
-                    val packs = remember { themePackages(ctx) }
-                    if (packs.isEmpty()) Hint("Kurulu ikon paketi bulunamadı.")
-                    PillRow { packs.forEach { p -> Pill(p.label, packPick == p.pkg) { packPick = p.pkg } } }
-                    packPick?.let { pk ->
-                        val imgs by produceState<List<ImageBitmap>?>(null, pk) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { packImages(ctx, pk) } }
-                        val l = imgs
-                        if (l == null) Hint("Kontrol ediliyor…") else if (l.isEmpty()) Hint("Bu pakette gösterilebilir ikon yok.")
-                        else l.chunked(6).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { im ->
-                            Image(im, null, Modifier.size(40.dp).clickable { base = bmpOf(im).copy(Bitmap.Config.ARGB_8888, false); anim = null; frames = null; packOpen = false; applyNow(false) }) } } }
-                    }
                 }
                 if (over != null) NOutlined(tr("Orijinaline dön"), Modifier.fillMaxWidth()) {
                     IconStore.clear(ctx, pkg); scope.launch { if (res) Root.exec(REFRESH_ONEUI) else IconStore.refreshLauncher() }; onChanged(); onDismiss()
@@ -206,4 +212,7 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
         },
         dismissButton = { TextButton(onDismiss) { Text(tr("VAZGEÇ"), color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } },
     )
+    if (packOpen) PackPicker(if (res) null else pkg, label, onDismiss = { packOpen = false }) { b ->
+        base = b; anim = null; frames = null; src = ""; packOpen = false; note = tr("Seçildi. Düzenle, sonra UYGULA.")
+    }
 }

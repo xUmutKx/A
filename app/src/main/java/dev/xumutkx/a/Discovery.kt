@@ -1,10 +1,6 @@
 package dev.xumutkx.a
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,47 +48,6 @@ fun samsungApps(ctx: Context): List<Pair<String, String>> {
     return found.sortedBy { it.second.lowercase() }.ifEmpty { SAMSUNG_PKGS }
 }
 
-data class ThemePkg(val pkg: String, val label: String, val active: String?)
-
-private val THEME_KEYS = listOf(
-    "current_sec_active_themepackage" to "Aktif tema", "current_sec_appicon_theme_package" to "Aktif ikon paketi",
-    "current_sec_aod_theme_package" to "AOD teması",
-)
-
-fun themePackages(ctx: Context): List<ThemePkg> {
-    val pm = ctx.packageManager
-    val active = THEME_KEYS.mapNotNull { (k, n) -> ctx.readSetting(Ns.SYSTEM, k)?.takeIf { it.isNotBlank() && it != "null" }?.let { it to n } }.toMap()
-    val launcherPacks = listOf("org.adw.launcher.THEMES", "com.novalauncher.THEME", "com.gau.go.launcherex.theme")
-        .flatMap { pm.queryIntentActivities(android.content.Intent(it), 0) }.map { it.activityInfo.packageName }
-    val samsung = pm.getInstalledApplications(PackageManager.GET_META_DATA).filter { a ->
-        val p = a.packageName
-        (p.startsWith("com.samsung.themedesigner.") || p.startsWith("com.samsung.android.themedesigner.") || ".theme." in p || p.startsWith("com.hex")) &&
-            (a.flags and ApplicationInfo.FLAG_SYSTEM) == 0 && MODULE_PKG.find(p)?.value != "themedesigner"
-    }.map { it.packageName }
-    return (active.keys + launcherPacks + samsung).distinct().map { p ->
-        val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString() }.getOrDefault(p)
-        ThemePkg(p, label, active[p])
-    }.sortedByDescending { it.active != null }
-}
-
-/** Paketin APK'sındaki resimler (ikon paketinin içindekiler). */
-fun packImages(ctx: Context, pkg: String): List<ImageBitmap> = runCatching {
-    val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
-    val out = mutableListOf<ImageBitmap>()
-    for (apk in listOf(ai.sourceDir) + (ai.splitSourceDirs ?: emptyArray())) java.util.zip.ZipFile(apk).use { zip ->
-        for (e in zip.entries()) {
-            if (out.size >= 48) break
-            val n = e.name
-            if (!n.startsWith("res/") && !n.startsWith("assets/")) continue
-            if (!(n.endsWith(".png") || n.endsWith(".webp")) || n.endsWith(".9.png")) continue
-            val b: Bitmap = zip.getInputStream(e).use { BitmapFactory.decodeStream(it) } ?: continue
-            // yalnızca ikon boyutunda kareye yakın olanlar
-            if (b.width in 48..600 && b.height * 10 in b.width * 8..b.width * 12) out += Bitmap.createScaledBitmap(b, minOf(b.width, 256), minOf(b.height, 256), true).asImageBitmap()
-        }
-    }
-    out
-}.getOrDefault(emptyList())
-
 @Composable
 private fun Grid(images: List<Pair<ImageBitmap, String?>>, mark: Set<Int> = emptySet(), onTap: ((Int) -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,15 +71,15 @@ private fun Grid(images: List<Pair<ImageBitmap, String?>>, mark: Set<Int> = empt
 fun ThemeInventory() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var packs by remember { mutableStateOf<List<ThemePkg>?>(null) }
+    var packs by remember { mutableStateOf<List<PackInfo>?>(null) }
     var icons by remember { mutableStateOf<List<Pair<ImageBitmap, String?>>?>(null) }
     var iconPkgs by remember { mutableStateOf<List<String>>(emptyList()) }
     var edit by remember { mutableStateOf<Pair<String, String>?>(null) }
     var overs by remember { mutableStateOf(IconStore.list(ctx).keys) }
     var capMsg by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<String?>(null) }
-    var inside by remember { mutableStateOf<List<ImageBitmap>?>(null) }
-    LaunchedEffect(Unit) { packs = withContext(Dispatchers.IO) { themePackages(ctx) } }
+    var all by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { packs = IconPacks.list(ctx) }
 
     Label("Tema ve ikon paketim")
     NCard {
@@ -132,20 +87,12 @@ fun ThemeInventory() {
         if (l == null) Hint("Kontrol ediliyor…")
         else if (l.isEmpty()) Hint("Kurulu tema ya da ikon paketi bulunamadı.")
         l?.forEach { p ->
-            SettingRow(p.label, p.active?.let { tr(it) } ?: p.pkg, if (p.active != null) Icons.Rounded.CheckCircle else Icons.Rounded.Palette, onClick = {
-                open = if (open == p.pkg) null else p.pkg
-                inside = null
-                if (open != null) scope.launch { inside = withContext(Dispatchers.IO) { packImages(ctx, p.pkg) } }
-            })
-            if (open == p.pkg) {
-                val img = inside
-                if (img == null) Hint("Kontrol ediliyor…") else if (img.isEmpty()) Hint("Bu pakette gösterilebilir ikon yok.")
-                else {
-                    Hint("İkona dokun, sonra aşağıdan değiştireceğin uygulamaya dokun.")
-                    Grid(img.map { it to null }) { i -> PackPick.pending = img[i]; capMsg = tr("Seçildi: şimdi aşağıdaki ikonlardan bir uygulamaya dokun.") }
-                }
-            }
+            SettingRow(p.label, if (p.active) "Aktif ikon paketi" else if (p.kind == PackInfo.Kind.LAUNCHER) "Launcher ikon paketi" else p.id,
+                if (p.active) Icons.Rounded.CheckCircle else Icons.Rounded.Palette, onClick = { open = p.id })
         }
+        NButton("Tüm uygulama ikonları", Modifier.fillMaxWidth()) { all = true }
+        Hint("Launcher'da ikonu olmayan, son uygulamalarda ya da bildirimde çıkan uygulamalar dahil.")
+        if (capMsg.isNotBlank() && icons == null) Text(capMsg, style = MonoStyle, color = NRed)
         NOutlined(if (icons == null) "İkonlarımın şu anki halini göster" else "Gizle", Modifier.fillMaxWidth()) {
             if (icons != null) icons = null else scope.launch {
                 val apps = AppCache.load(ctx)
@@ -185,6 +132,10 @@ fun ThemeInventory() {
             val marks = l.indices.filter { iconPkgs.getOrNull(it) in overs }.toSet()
             Grid(l, marks) { i -> iconPkgs.getOrNull(i)?.let { edit = it to (l[i].second ?: it) } }
         }
+        if (all) AllAppIcons { all = false; PackPick.pending = null; overs = IconStore.list(ctx).keys }
+        open?.let { id -> PackPicker(null, tr("İkon paketi"), id, bulk = true, onDismiss = { open = null; overs = IconStore.list(ctx).keys }) { b ->
+            PackPick.pending = b.asImageBitmap(); open = null; all = true
+        } }
         edit?.let { (p, n) -> IconEditDialog(p, n, { edit = null }, { overs = IconStore.list(ctx).keys }) }
     }
 }

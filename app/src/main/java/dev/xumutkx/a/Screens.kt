@@ -484,7 +484,7 @@ fun QsGridCard() {
     val ctx = LocalContext.current
     val su = rememberSu()
     var on by remember { mutableStateOf(ctx.readSetting(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix") == "1") }
-    val w = remember { (ctx.readSetting(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix_width")?.toIntOrNull() ?: -1).let { if (it in 0..10) it else 7 } }
+    val w = remember { (ctx.readSetting(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix_width")?.toIntOrNull() ?: -1).let { if (it in 0..10) it else 5 } }
     Label(tr("Hızlı panel düğmeleri"))
     NCard {
         SwitchRow("Düğme sayısını değiştir", tr("Açınca aşağıdaki ayara göre bir satıra daha çok ya da daha az düğme sığar."), on, Icons.Rounded.GridView) {

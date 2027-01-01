@@ -238,6 +238,7 @@ val SEARCH_INDEX: Map<String, String> = linkedMapOf(
     "İkon düzenleyici" to "theme",
     "Panel renkleri" to "hex",
     "Tema ve ikon paketim" to "theme",
+    "Tüm uygulama ikonları" to "theme",
     "Kendini test et" to "check",
     "Pili koru (%85 sınırı)" to "battery",
     "Prioritize focus over speed" to "camera",

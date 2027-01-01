@@ -134,6 +134,16 @@ object IconHooks {
                     else -> null
                 }
             }
+            // Son uygulamalar / WMShell: launcher3 IconProvider ikonu doğrudan kaynaktan okur, yukarıdaki yollara uğramaz
+            runCatching {
+                hook(XposedHelpers.findClass("com.android.launcher3.icons.IconProvider", cl), "getIcon") { p ->
+                    when (val a = p.args.firstOrNull()) {
+                        is PackageItemInfo -> a.packageName
+                        is android.content.pm.LauncherActivityInfo -> a.componentName.packageName
+                        else -> null
+                    }
+                }
+            }
             // semGetDrawableForIconTray(icon, mode, packageName, density): tepsi çerçevesi bizim ikonu ezmesin
             hook(pm, "semGetDrawableForIconTray") { p -> p.args.getOrNull(2) as? String }
         }

@@ -55,7 +55,7 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 | **Camera** | Deklanşör sesi, HAL3, lens bilgisi, Samsung Kamera'nın gizli ayarları |
 | **QuickStar** | Durum çubuğu ikonlarını gizleme, saniyeli saat, pil yüzdesi, ağ hızı, panel ayarları |
 | **RegiStar** | Arkaya çift / üçlü dokunma, yan tuş, hareketler |
-| **Theme** | Overlay yöneticisi, yazı boyutu, ikon editörü, animasyonlu ikon, ikon paketi |
+| **Theme** | Overlay yöneticisi, yazı boyutu, ikon editörü (konum, renk, kabartma / cam / gradyan / iki ton / gren), animasyonlu ikon, Theme Park + launcher ikon paketleri, launcher ikonu olmayan uygulamalar |
 | **Material You** | 10 stil, hazır ve kayıtlı temalar, 3 renk (RGB/HEX), her rengi tek tek değiştirme, simsiyah, canlı önizleme |
 | **Hex Themer** | Panel, ses, güç, kilit ekranı renkleri; hızlı panel ve sistem ikonları |
 | **Home Up** | Uygulama dondurma, gezinme hareketleri, arka planı temizleme |

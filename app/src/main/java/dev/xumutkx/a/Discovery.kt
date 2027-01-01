@@ -87,7 +87,12 @@ fun ThemeInventory() {
         if (l == null) Hint("Kontrol ediliyor…")
         else if (l.isEmpty()) Hint("Kurulu tema ya da ikon paketi bulunamadı.")
         l?.forEach { p ->
-            SettingRow(p.label, if (p.active) "Aktif ikon paketi" else if (p.kind == PackInfo.Kind.LAUNCHER) "Launcher ikon paketi" else p.id,
+            SettingRow(p.label, when (p.kind) {
+                PackInfo.Kind.SAVED -> if (p.active) "Theme Park paketin · uygulanan · düzenle" else "Theme Park paketin · düzenle"
+                PackInfo.Kind.FILES -> "Theme Park · uygulanan ikonlar · düzenle"
+                PackInfo.Kind.OWN -> "Theme Park'taki gibi sıfırdan paket yap"
+                PackInfo.Kind.LAUNCHER -> "Launcher ikon paketi · düzenle"
+                else -> if (p.active) "Aktif ikon paketi · düzenle" else "Galaxy Themes paketi · düzenle" },
                 if (p.active) Icons.Rounded.CheckCircle else Icons.Rounded.Palette, onClick = { open = p.id })
         }
         NButton("Tüm uygulama ikonları", Modifier.fillMaxWidth()) { all = true }
@@ -132,10 +137,8 @@ fun ThemeInventory() {
             val marks = l.indices.filter { iconPkgs.getOrNull(it) in overs }.toSet()
             Grid(l, marks) { i -> iconPkgs.getOrNull(i)?.let { edit = it to (l[i].second ?: it) } }
         }
-        if (all) AllAppIcons { all = false; PackPick.pending = null; overs = IconStore.list(ctx).keys }
-        open?.let { id -> PackPicker(null, tr("İkon paketi"), id, bulk = true, onDismiss = { open = null; overs = IconStore.list(ctx).keys }) { b ->
-            PackPick.pending = b.asImageBitmap(); open = null; all = true
-        } }
+        if (all) AllAppIcons { all = false; overs = IconStore.list(ctx).keys }
+        open?.let { id -> packs?.firstOrNull { it.id == id }?.let { p -> PackEditor(p) { open = null; overs = IconStore.list(ctx).keys } } }
         edit?.let { (p, n) -> IconEditDialog(p, n, { edit = null }, { overs = IconStore.list(ctx).keys }) }
     }
 }

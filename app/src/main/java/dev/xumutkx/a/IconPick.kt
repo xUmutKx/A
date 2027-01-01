@@ -21,9 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -33,11 +31,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
-
-/** Seçili ikon-paketi resmi: sonra bir uygulamaya dokununca ona uygulanır. */
-object PackPick { var pending by mutableStateOf<ImageBitmap?>(null) }
-
-private fun bmpOf(i: ImageBitmap): Bitmap = i.asAndroidBitmap()
 
 private const val VID_MAGIC = 0x56494431
 
@@ -94,7 +87,6 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
     var note by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        PackPick.pending?.let { base = bmpOf(it); PackPick.pending = null }
         if (base == null) {
             val cur = IconStore.bytes(ctx, pkg)
             if (cur != null && over != null) when (over.ext) {

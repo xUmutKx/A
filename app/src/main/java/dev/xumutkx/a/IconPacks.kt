@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
 
@@ -21,26 +22,35 @@ import java.io.File
  *
  * One UI 6'dan beri Theme Park / Galaxy Themes ikon paketleri kurulu uygulama DEĞİLDİR: APK'ları
  * /data/overlays/main_packages/<paket>.apk altında durur, PackageManager onları görmez. Root ile önbelleğe
- * kopyalanıp kaynakları oradan okunur.
+ * kopyalanıp kaynakları oradan okunur. One UI 7+'da Theme Park'ta YAPILAN paketler APK bile değildir:
+ * bitmiş ikonlar themepark/icons altında, düzenlenebilir kayıt Theme Park'ın kendi klasöründedir (save_data.zip).
  */
 data class PackInfo(val id: String, val label: String, val active: Boolean, val kind: Kind, val path: String? = null) {
-    enum class Kind { LAUNCHER, SAMSUNG, FILES }
+    enum class Kind { LAUNCHER, SAMSUNG, FILES, SAVED, OWN }
 }
 
 /** Paketteki tek ikon; resim ancak ekrana gelince çözülür. */
-class PackItem(val name: String, val pkgs: Set<String>, val label: String, private val key: String, private val load: () -> Bitmap?) {
+class PackItem(val name: String, val pkgs: Set<String>, val label: String, private val key: String, private val layered: (() -> Layers?)? = null, private val load: () -> Bitmap?) {
+    /** Katmanları varsa (Theme Park kaydı ya da uygulamanın kendi ikonu) onlar, yoksa tek parça resim. */
+    fun layers(): Layers? = layered?.let { f -> LAYERS.get(key) ?: runCatching { f() }.getOrNull()?.also { LAYERS.put(key, it) } }
     fun bitmap(): Bitmap? = CACHE.get(key) ?: runCatching { load() }.getOrNull()?.also { CACHE.put(key, it) }
-    private companion object { val CACHE = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount } }
+    private companion object { val CACHE = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
+        val LAYERS = LruCache<String, Layers>(160) }
 }
 
 /** tray: pakette olmayan uygulamaların ikonunun altına konan zemin; scale: o ikonun zemindeki boyutu. */
-class PackData(val items: List<PackItem>, val tray: Bitmap?, val scale: Float) {
-    fun forPkg(pkg: String): PackItem? = items.firstOrNull { pkg in it.pkgs }
+class PackData(val items: List<PackItem>, val tray: Bitmap?, val scale: Float, val d0: Design = Design()) {
+    private val byPkg by lazy { HashMap<String, PackItem>().also { m -> items.forEach { i -> i.pkgs.forEach { p -> m.putIfAbsent(p, i) } } } }
+    fun forPkg(pkg: String): PackItem? = byPkg[pkg]
 }
 
 object IconPacks {
     private const val OVERLAYS = "/data/overlays/main_packages"
     private const val TP_ICONS = "/data/overlays/themepark/icons"
+    private const val TP_SAVED = "/data/data/com.samsung.android.themedesigner/files/theme_appicon/saved"
+    private const val TP_BACKUP = "/data/media/0/A/samsung/com.samsung.android.themedesigner/files/theme_appicon/saved"
+    private const val PLACEHOLDER = "themedesigner.placeholder_"
+    private val ORDER = listOf(PackInfo.Kind.SAVED, PackInfo.Kind.FILES, PackInfo.Kind.SAMSUNG, PackInfo.Kind.LAUNCHER, PackInfo.Kind.OWN)
     private val INTENTS = listOf("org.adw.launcher.THEMES", "org.adw.launcher.icons.ACTION_PICK_ICON", "com.novalauncher.THEME", "com.gau.go.launcherex.theme",
         "com.anddoes.launcher.THEME", "com.teslacoilsw.launcher.THEME", "ginlemon.smartlauncher.THEMES", "com.dlto.atom.launcher.THEME", "com.fede.launcher.THEME_ICONPACK")
     private val JUNK = listOf("abc_", "mtrl_", "m3_", "design_", "notification_", "common_google", "googleg_", "btn_", "sesl_", "ic_mtrl", "avd_", "tooltip_", "exo_")
@@ -55,7 +65,7 @@ object IconPacks {
     /** Root dosyasını uygulamanın kendi yazdığı bir kopyaya aktarır (SELinux etiketi ve izinler böylece doğru olur). */
     private fun pull(src: String, dst: File): Boolean = runCatching {
         val tmp = File(dst.path + ".tmp")
-        val p = ProcessBuilder("su", "-c", Root.global("cat '$src' 2>/dev/null")).redirectError(File("/dev/null")).start()
+        val p = ProcessBuilder("su", "-c", Root.global("cat '${src.replace("'", "'\\''")}' 2>/dev/null")).redirectError(File("/dev/null")).start()
         p.outputStream.close()
         p.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o, 1 shl 16) } }
         (p.waitFor() == 0 && tmp.length() > 0 && tmp.renameTo(dst)).also { if (!it) tmp.delete() }
@@ -110,30 +120,40 @@ object IconPacks {
             val label = runCatching { ai.loadLabel(pm).toString() }.getOrNull()?.takeIf { it.isNotBlank() && it != ai.packageName } ?: id.substringAfterLast('.')
             out[id] = PackInfo(id, label, id == activeIcon, PackInfo.Kind.SAMSUNG, f.path)
         }
+        // 2) Theme Park'ın uyguladığı ikonlar (One UI 7+): <paket>.png; uygulanan paketin adı "placeholder_<ad>" dosyasında
+        val tp = File(dir, "themepark").apply { deleteRecursively(); mkdirs() }
+        var name = ""; var applied = ""
+        Root.lines(Root.global("for f in $TP_ICONS/*.png; do [ -f \"\$f\" ] && { echo \"#\${f##*/}\"; base64 -w 0 \"\$f\"; echo; }; done; true")) { l ->
+            if (l.startsWith("#")) { name = l.drop(1); if (PLACEHOLDER in name) { applied = name.substringAfter(PLACEHOLDER).removeSuffix(".png"); name = "" } }
+            else if (l.isNotBlank() && '/' !in name && '.' in name.removeSuffix(".png")) runCatching { File(tp, name).writeBytes(android.util.Base64.decode(l, android.util.Base64.DEFAULT)) }
+        }
+        // 3) Theme Park'ta yapılıp kaydedilen paketler: katmanları, rengi ve efektiyle. Theme Park silindiyse A'nın yedeğinden
+        Root.execBlocking(Root.global("for f in $TP_SAVED/*/save_data.zip $TP_BACKUP/*/save_data.zip; do [ -f \"\$f\" ] && stat -c '%s %Y %n' \"\$f\"; done; true")).out.lines().forEach { l ->
+            val (size, time, path) = l.trim().split(' ', limit = 3).takeIf { it.size == 3 } ?: return@forEach
+            val n = path.removeSuffix("/save_data.zip").substringAfterLast('/')
+            if ("@tp/$n" in out) return@forEach
+            val f = File(dir, "tp-${Integer.toHexString(n.hashCode())}-$size-$time.zip"); keep += f.name
+            if (!f.exists() && !pull(path, f)) return@forEach
+            out["@tp/$n"] = PackInfo("@tp/$n", n, n == applied, PackInfo.Kind.SAVED, f.path)
+        }
+        if (!tp.listFiles().isNullOrEmpty() && out["@tp/$applied"] == null)
+            out["@themepark"] = PackInfo("@themepark", applied.ifBlank { "Theme Park" }, true, PackInfo.Kind.FILES, tp.path)
         dir.listFiles { f -> f.isFile && f.name !in keep }?.forEach { it.delete() }
 
-        // 2) Theme Park'ın ayrı tuttuğu canlı ikonlar (saat, takvim…): <paket>.png
-        val tp = File(dir, "themepark").apply { deleteRecursively(); mkdirs() }
-        var name = ""
-        Root.lines(Root.global("for f in $TP_ICONS/*.png; do [ -f \"\$f\" ] && { echo \"#\${f##*/}\"; base64 -w 0 \"\$f\"; echo; }; done; true")) { l ->
-            if (l.startsWith("#")) name = l.drop(1)
-            else if (l.isNotBlank() && name.isNotEmpty() && '/' !in name) runCatching { File(tp, name).writeBytes(android.util.Base64.decode(l, android.util.Base64.DEFAULT)) }
-        }
-        if (!tp.listFiles().isNullOrEmpty()) out["@themepark"] = PackInfo("@themepark", "Theme Park", false, PackInfo.Kind.FILES, tp.path)
-
-        // 3) Eski One UI: kurulu tema paketleri + Hex
+        // 4) Eski One UI: kurulu tema paketleri + Hex
         pm.getInstalledApplications(0).filter { a ->
             val p = a.packageName
             p == activeIcon || ((a.flags and ApplicationInfo.FLAG_SYSTEM) == 0 && p != "com.samsung.android.themedesigner" &&
                 (p.startsWith("com.samsung.themedesigner.") || p.startsWith("com.samsung.android.themedesigner.") || ".theme." in p || p.startsWith("com.hex")))
         }.forEach { a -> if (a.packageName !in out) out[a.packageName] = PackInfo(a.packageName, lab(a.packageName), a.packageName == activeIcon, PackInfo.Kind.SAMSUNG) }
 
-        // 4) Launcher ikon paketleri (Nova / ADW / Apex …)
+        // 5) Launcher ikon paketleri (Nova / ADW / Apex …)
         INTENTS.flatMap { i ->
             runCatching { pm.queryIntentActivities(Intent(i), 0) + pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(i), 0) }.getOrDefault(emptyList())
         }.map { it.activityInfo.packageName }.distinct().forEach { p -> if (p != ctx.packageName) out[p] = PackInfo(p, lab(p), false, PackInfo.Kind.LAUNCHER) }
 
-        out.values.sortedWith(compareByDescending<PackInfo> { it.active }.thenBy { it.label.lowercase() }).also { packs = it }
+        out["@own"] = PackInfo("@own", tr("Uygulamaların kendi ikonları"), false, PackInfo.Kind.OWN)
+        out.values.sortedWith(compareByDescending<PackInfo> { it.active }.thenBy { ORDER.indexOf(it.kind) }.thenBy { it.label.lowercase() }).also { packs = it }
     }
 
     private fun norm(s: String) = s.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
@@ -186,6 +206,8 @@ object IconPacks {
                             PackItem(pk, setOf(pk), n.label[pk] ?: pk, "${p.id}/$pk") { BitmapFactory.decodeFile(f.path)?.let { square(it) } }
                         }, null, 1f)
                     }
+                    PackInfo.Kind.SAVED -> saved(ctx, p)
+                    PackInfo.Kind.OWN -> own(ctx)
                     PackInfo.Kind.SAMSUNG -> samsung(ctx, p)
                     PackInfo.Kind.LAUNCHER -> launcher(ctx, p)
                 }
@@ -209,6 +231,69 @@ object IconPacks {
         Canvas(out).drawBitmap(b, null, RectF((size - w) / 2, (size - h) / 2, (size + w) / 2, (size + h) / 2), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
         return out
     }
+
+    private fun own(ctx: Context): PackData = PackData(appNames(ctx).label.map { (pk, n) ->
+        PackItem(pk, setOf(pk), n, "@own/$pk", { appLayers(ctx, pk) }) { appLayers(ctx, pk)?.let { renderLayers(it, it.d0) } }
+    }.sortedBy { it.label.lowercase() }, null, 1f)
+
+    /** Gson ile "anahtar → JSON metni" biçiminde yazılmış kayıt (theme_appicon_save.json2) + katman resimleri. */
+    private fun saved(ctx: Context, p: PackInfo): PackData {
+        val zf = p.path!!; val entries = HashMap<String, String>(); var text = ""
+        java.util.zip.ZipFile(zf).use { z ->
+            z.entries().asSequence().forEach { e -> entries[e.name.substringAfterLast('/')] = e.name }
+            text = z.getInputStream(z.getEntry(entries.getValue("theme_appicon_save.json2"))).bufferedReader().readText()
+        }
+        fun img(uri: String): Bitmap? {
+            val e = entries[uri.substringBefore('?').substringAfterLast('/')] ?: return null
+            return java.util.zip.ZipFile(zf).use { z -> BitmapFactory.decodeStream(z.getInputStream(z.getEntry(e))) }?.let { square(it) }
+        }
+        val root = JSONObject(text)
+        fun raw(k: String) = root.optString("IconPackState$k").takeIf { it.isNotBlank() && it != "null" }
+        fun JSONObject.s(k: String) = if (isNull(k)) null else optString(k).takeIf { it.isNotBlank() }
+        fun JSONObject.i(k: String) = if (isNull(k)) null else optInt(k)
+        // Theme Park'ın çizip kaydettiği bitmiş ikonlar: ad → dosya
+        val done = HashMap<String, String>()
+        runCatching {
+            val u = JSONObject(root.getString("ThemeManageruris")); val re = Regex("[^/\"\\\\]+\\.png")
+            u.keys().forEach { k -> re.findAll(u.optString(k)).lastOrNull()?.value?.takeIf { it in entries }?.let { done[k] = it } }
+        }
+        val packFx = fxOf(raw("shaderParamStr")?.let { runCatching { org.json.JSONTokener(it).nextValue() as? String }.getOrNull() })
+        val d0 = packFx.copy(tint = raw("iconColor")?.toIntOrNull() ?: 0)
+        val lab = appNames(ctx).label; val list = org.json.JSONArray(raw("customList") ?: "[]")
+        val items = (0 until list.length()).mapNotNull { n ->
+            val o = list.getJSONObject(n); val pk = o.s("packageName") ?: return@mapNotNull null
+            if (o.optInt("type") in 4..5) return@mapNotNull null // "tüm uygulamalar" ve klasör
+            val e = o.optJSONObject("editInfo") ?: return@mapNotNull null
+            val ready = listOfNotNull(o.s("icName"), o.s("targetPackageName")?.let { t -> t + "_" + (o.s("icName") ?: o.s("className") ?: pk) }, "appicon_$pk").firstNotNullOfOrNull { done[it] }
+            val mono = e.i("monoChromeTint") != null && e.s("monoImg") != null
+            val fg = e.s(if (mono) "monoImg" else "iconImg"); val bg = e.s(if (mono) "maskImg" else "bgImg"); val mask = e.s("maskImg")
+            if (fg == null && bg == null && ready == null) return@mapNotNull null
+            val own = fxOf(e.s("shaderParamStr")).copy(tint = e.i("iconColor") ?: 0)
+            fun make() = if (fg == null && bg == null) null else Layers(fg?.let { img(it) }, bg?.let { img(it) }, mask?.let { img(it) },
+                e.optDouble("posX", 0.0).toFloat() / 384f, e.optDouble("posY", 0.0).toFloat() / 384f, e.optDouble("scale", 1.0).toFloat(), own)
+            PackItem(pk, setOf(pk), lab[pk] ?: pk, "${p.path}/$pk", { make() }) { ready?.let { img(it) } ?: make()?.let { renderLayers(it, it.d0) } }
+        }
+        val tray = raw("maskUri")?.let { m -> img(m.trim('"').replace("\\/", "/")) }
+        val sc = raw("iconScale")?.let { runCatching { JSONObject(it).optDouble("scale", 1.0).toFloat() }.getOrNull() } ?: 1f
+        return PackData(items.sortedBy { it.label.lowercase() }, tray, sc.coerceIn(0.3f, 1.2f), d0)
+    }
+
+    /** Theme Park efekt ayarı → A'nın karşılığı. */
+    private fun fxOf(json: String?): Design = runCatching {
+        val o = JSONObject(json!!)
+        fun f(k: String, d: Double) = o.optDouble(k, d).toFloat()
+        fun c(k: String, d: Int) = o.optInt(k, d) or 0xFF000000.toInt()
+        fun dir(d: Double) = ((f("lightDirAngle", d) - 90f) % 360f + 360f) % 360f
+        val n = Design()
+        when (o.optString("type")) {
+            "EMBOSS" -> n.copy(fx = "emboss", power = f("emboStrength", 0.5).coerceIn(0f, 1f), light = dir(45.0))
+            "GLASS" -> n.copy(fx = "glass", c1 = c("glassColor", 0x808080), c2 = c("lightColor", -1), power = f("lightStrength", 0.7).coerceIn(0f, 1f), light = dir(-30.0))
+            "GRADIENT" -> n.copy(fx = "gradient", c1 = c("gradientColor1", n.c1), c2 = c("gradientColor2", n.c2), angle = (f("gradientAngle", 45.0) % 360f + 360f) % 360f, power = 1f)
+            "DUOTONE" -> n.copy(fx = "duotone", c1 = c("shadowColor", -0x1000000), c2 = c("highlightColor", -1), power = 1f)
+            "FILM_GRAIN" -> n.copy(fx = "grain", power = f("grayscaleIntensity", 1.0).coerceIn(0f, 1f))
+            else -> n
+        }
+    }.getOrDefault(Design())
 
     private fun samsung(ctx: Context, p: PackInfo): PackData {
         val (res, pkg) = resOf(ctx, p); val n = appNames(ctx)
@@ -265,23 +350,29 @@ object IconPacks {
     }.getOrDefault(emptyList())
 
     /** Pakette ikonu olmayan uygulama: kendi ikonu, paketin zemini üstünde. */
-    fun onTray(ctx: Context, pkg: String, d: PackData): Bitmap? = runCatching {
-        val tray = d.tray ?: return null
-        val icon = iconLayer(ctx, pkg, "fg") ?: iconLayer(ctx, pkg, "orig") ?: return null
-        val out = tray.copy(Bitmap.Config.ARGB_8888, true); val s = out.width.toFloat(); val w = s * (if (d.scale < 1f) d.scale else 0.72f); val o = (s - w) / 2
-        Canvas(out).drawBitmap(icon, null, RectF(o, o, o + w, o + w), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-        out
-    }.getOrNull()
+    fun trayLayers(ctx: Context, pkg: String, d: PackData): Layers? {
+        val tray = d.tray ?: return appLayers(ctx, pkg)
+        val k = if (d.scale < 1f) d.scale else 0.72f
+        return Layers(iconLayer(ctx, pkg, "fg") ?: iconLayer(ctx, pkg, "orig") ?: return null, tray, null, (1 - k) / 2, (1 - k) / 2, k, d.d0)
+    }
+
+    fun onTray(ctx: Context, pkg: String, d: PackData): Bitmap? = if (d.tray == null) null else runCatching { trayLayers(ctx, pkg, d)?.let { renderLayers(it, it.d0) } }.getOrNull()
 }
 
-/** Uygulamanın kendi APK'sındaki (temasız) ikon: orig = tamamı, fg = ön katman, mono = tek renk katman. */
+/** Uygulamanın kendi ikonu, katmanlarıyla. Adaptif değilse tek parça. */
+fun appLayers(ctx: Context, pkg: String): Layers? {
+    val bg = iconLayer(ctx, pkg, "bg")
+    return if (bg != null) Layers(iconLayer(ctx, pkg, "fg"), bg, d0 = Design(shape = "squircle")) else iconLayer(ctx, pkg, "orig")?.let { Layers(it) }
+}
+
+/** Uygulamanın kendi APK'sındaki (temasız) ikon: orig = tamamı, fg / bg = ön ve arka katman, mono = tek renk katman. */
 fun iconLayer(ctx: Context, pkg: String, layer: String): Bitmap? = runCatching {
     val pm = ctx.packageManager; val ai = pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)
     val res = pm.getResourcesForApplication(ai)
     val d = ai.icon.takeIf { it != 0 }?.let { res.getDrawableForDensity(it, 640, null) } ?: return null
     if (layer == "orig") return drawableBitmap(d)
     val a = d as? android.graphics.drawable.AdaptiveIconDrawable ?: return null
-    val l = (if (layer == "fg") a.foreground else if (android.os.Build.VERSION.SDK_INT >= 33) a.monochrome else null) ?: return null
+    val l = (if (layer == "fg") a.foreground else if (layer == "bg") a.background else if (android.os.Build.VERSION.SDK_INT >= 33) a.monochrome else null) ?: return null
     val size = 192; val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     l.mutate(); if (layer == "mono") l.setTint(-1)
     l.setBounds(-size / 4, -size / 4, size + size / 4, size + size / 4); l.draw(Canvas(b)); b

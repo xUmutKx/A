@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
 
 /** Tam ekran pencere: başlık, arama ve içerik. */
 @Composable
-private fun FullDialog(title: String, q: String, hint: String, onQ: (String) -> Unit, onDismiss: () -> Unit, onRefresh: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun FullDialog(title: String, q: String, hint: String, onQ: (String) -> Unit, onDismiss: () -> Unit, onRefresh: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
@@ -72,22 +72,18 @@ private object PickerState { var pack: String? = null }
 
 /**
  * İkon paketi seçici: telefondaki bütün paketler, arama, kaydırma. pkg verilirse o uygulamaya uyan ikonlar en üstte.
- * pkg null ise (Tema ekranı) paketi bütün uygulamalara uygulama düğmesi de çıkar.
  */
 @Composable
-fun PackPicker(pkg: String?, title: String, start: String? = null, bulk: Boolean = false, onDismiss: () -> Unit, onPick: (Bitmap) -> Unit) {
+fun PackPicker(pkg: String?, title: String, onDismiss: () -> Unit, onPick: (Bitmap) -> Unit) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     var packs by remember { mutableStateOf<List<PackInfo>?>(null) }
     var sel by remember { mutableStateOf<PackInfo?>(null) }
     var q by remember { mutableStateOf("") }
     var ver by remember { mutableIntStateOf(0) }
-    var msg by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
     LaunchedEffect(ver) {
         packs = null
         val l = IconPacks.list(ctx); packs = l
-        sel = l.firstOrNull { it.id == (start ?: PickerState.pack) } ?: l.firstOrNull()
+        sel = l.firstOrNull { it.id == PickerState.pack } ?: l.firstOrNull()
     }
     val data by produceState<PackData?>(null, sel, ver) { value = null; value = sel?.let { IconPacks.load(ctx, it) } }
     val tray by produceState<Bitmap?>(null, data, pkg) {
@@ -106,33 +102,16 @@ fun PackPicker(pkg: String?, title: String, start: String? = null, bulk: Boolean
         if (packs == null || (d == null && sel != null)) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NRed, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
         if (packs?.isEmpty() == true) Hint("Telefonda ikon paketi bulunamadı. Theme Park paketleri için root izni gerekir.")
         if (d != null && d.items.isEmpty()) Hint("Bu pakette gösterilebilir ikon yok.")
-        if (bulk && d != null && d.items.any { it.pkgs.isNotEmpty() }) {
-            NOutlined(if (busy) "…" else "Bu paketi tüm uygulamalara uygula", Modifier.fillMaxWidth()) {
-                if (!busy) scope.launch {
-                    busy = true; msg = tr("Uygulanıyor…")
-                    val n = applyPack(ctx, d); IconStore.refreshLauncher()
-                    msg = tr("Uygulandı") + ": $n"; busy = false
-                }
-            }
-            if (msg.isNotBlank()) Text(msg, style = MonoStyle, color = NRed)
-        }
         LazyVerticalGrid(GridCells.Adaptive(66.dp), Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (match.isNotEmpty() || (tray != null && q.isBlank())) {
                 item(span = { GridItemSpan(maxLineSpan) }) { Label("Önerilen") }
-                tray?.let { t -> if (q.isBlank()) item { PackCell(remember(t) { PackItem("tray", emptySet(), tr("Paket zemini"), "tray/${sel?.id}/$pkg") { t } }, onPick) } }
+                tray?.let { t -> if (q.isBlank()) item { PackCell(remember(t) { PackItem("tray", emptySet(), tr("Paket zemini"), "tray/${sel?.id}/$pkg", load = { t }) }, onPick) } }
                 items(match) { PackCell(it, onPick) }
                 item(span = { GridItemSpan(maxLineSpan) }) { Label(tr("Tümü") + " (${list.size})") }
             }
             items(list) { PackCell(it, onPick) }
         }
     }
-}
-
-/** Paketteki eşleşen ikonları uygulamalara yazar; eşleşmeyen uygulamalara dokunmaz. */
-private suspend fun applyPack(ctx: Context, d: PackData): Int = withContext(Dispatchers.IO) {
-    val m = HashMap<String, Bitmap>()
-    ctx.packageManager.getInstalledApplications(0).forEach { a -> d.forPkg(a.packageName)?.bitmap()?.let { m[a.packageName] = it } }
-    IconStore.saveAll(ctx, m); m.size
 }
 
 private class IconApp(val pkg: String, val label: String, val launcher: Boolean)
@@ -152,7 +131,7 @@ fun AllAppIcons(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var q by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf(if (PackPick.pending != null) "Tümü" else "İkonu olmayan") }
+    var mode by remember { mutableStateOf("İkonu olmayan") }
     var ver by remember { mutableIntStateOf(0) }
     var overs by remember { mutableStateOf(IconStore.list(ctx)) }
     var edit by remember { mutableStateOf<IconApp?>(null) }

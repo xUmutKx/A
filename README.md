@@ -53,25 +53,46 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 | **App volume** | Her uygulamaya ayrı ses (Samsung) |
 | **Sound** | Ses adımları, ekolayzır, bas, surround, mono, denge, multi sound, tuşla müzik |
 | **Camera** | Deklanşör sesi, HAL3, lens bilgisi, Samsung Kamera'nın gizli ayarları |
-| **QuickStar** | Durum çubuğu ikonlarını gizleme, saniyeli saat, pil yüzdesi, ağ hızı, panel ayarları |
+| **QuickStar** | Durum çubuğu ikonlarını gizleme, saat yeri (sol / orta / sağ), saniye, tarih, pil yüzdesi, ağ hızı, hızlı panelde satır başına düğme sayısı |
 | **RegiStar** | Arkaya çift / üçlü dokunma, yan tuş, hareketler |
-| **Theme** | Overlay yöneticisi, yazı boyutu, ikon editörü (konum, renk, kabartma / cam / gradyan / iki ton / gren), animasyonlu ikon, Theme Park + launcher ikon paketleri, launcher ikonu olmayan uygulamalar |
+| **Theme** | Theme Park paketlerini açıp düzenleme, sıfırdan ikon paketi, tek tek ikon düzenleme, launcher ikonu olmayan uygulamalar, animasyonlu ikon, overlay yöneticisi, yazı boyutu |
 | **Material You** | 10 stil, hazır ve kayıtlı temalar, 3 renk (RGB/HEX), her rengi tek tek değiştirme, simsiyah, canlı önizleme |
 | **Hex Themer** | Panel, ses, güç, kilit ekranı renkleri; hızlı panel ve sistem ikonları |
-| **Home Up** | Uygulama dondurma, gezinme hareketleri, arka planı temizleme |
+| **Home Up** | Ana ekran / klasör / son uygulamalar düzeni, açılış animasyonu, uygulama dondurma, gezinme hareketleri, arka planı temizleme |
 | **Battery** | Pil koruma, hızlı şarj, güç tasarrufu, pil bilgisi |
 | **Guardians** | Isıl eşik, ısınınca kısıtlar, bellek modu ve temizleme |
 | **MultiStar · NavStar** | Her uygulamada çoklu pencere, gezinme çubuğu, geri hareketi hassasiyeti |
 | **Bildirim grupları** | Seçtiğin uygulamaların bildirimleri ayrı ayrı |
 | **Ses paneli** | Kendi panelin: 2 çubuk + genişletme, 3 görünüm, RGB / parıltı kenar |
 | **İkon · panel dizilimi** | Hızlı panel kutucukları ve durum çubuğu ikon sırası |
-| **Kilit ekranı** | AOD, operatör adı, acil arama düğmesi |
+| **Kilit ekranı** | Parçaları gizleme, taşıma, boyutlandırma; AOD, operatör adı, acil arama düğmesi |
 | **Güç menüsü** | Düğme ekle, çıkar, sürükleyip sırala; Recovery / Download |
 | **LSPosed** | One UI hook'ları (arama kaydı, video 3x/4x, FLAG_SECURE ve daha fazlası) |
 | **Yedek · geri dön** | Sistem ayarlarının anlık görüntüsü |
 | **Routines+** | Saat / uygulama / şarj tetikli makrolar, Samsung rutinlerini görüntüleme |
 | **Kendini test et** | Her modülün durumunu raporlar |
 | **Root Shell** | Ana ekranda sol üstteki **A**'ya basılı tut |
+
+## İkon paketi düzenleyici
+
+**Theme → Tema ve ikon paketim** altında telefondaki bütün paketler listelenir. Birine dokununca düzenleyici açılır.
+
+| Paket | Nereden okunur | Ne düzenlenir |
+|---|---|---|
+| **Theme Park'ta yaptığın paketler** | Theme Park'ın kendi kaydı | Ön katman, arka plan ve maske ayrı ayrı; kayıtlı renk ve efektle açılır |
+| Theme Park'ın uyguladığı ikonlar (kaydı yoksa) | `/data/overlays/themepark/icons` | Tek parça resim olarak |
+| Galaxy Themes ikon paketleri | `/data/overlays/main_packages` | Tek parça resim + paketin zemini |
+| Launcher paketleri (Nova, ADW, Apex…) | Kurulu uygulama | Tek parça resim + paketin zemini |
+| **Uygulamaların kendi ikonları** | Uygulamanın APK'sı | Sıfırdan paket: katmanlar ayrı |
+
+- **Hepsine birden:** boyut, konum, döndürme, şekil, çerçeve, ikon ve plaka rengi, gradyan, efekt (kabartma, cam, gradyan, iki ton, film greni). Önizleme canlıdır.
+- **Tek tek:** ikona dokun; ayrı düzenle ya da başka paketten ikon seç. Kırmızı nokta: ayrı düzenlenmiş.
+- **Pakette olmayan uygulamalar** kendi ikonlarıyla, paketin zemini üstünde giydirilir; istersen kapat.
+- Düzenleme A'da saklanır, sonra kaldığın yerden sürer. Theme Park'taki asıl paket değişmez.
+- Theme Park kuruluysa şekilleri (yıldız, bulut, kalp…) de listeye gelir.
+- **Tüm uygulama ikonları:** launcher'da ikonu olmayan, yalnızca son uygulamalarda ya da bildirimde görünen uygulamalar dahil.
+
+> Root, paketleri okumak için; LSPosed (kapsam: One UI Home, Sistem kullanıcı arayüzü, Ayarlar) ikonları göstermek için gerekir. Efektler A'nın kendi koduyla çizilir, düzenlediğin ikonlar Theme Park'takiyle birebir aynı olmayabilir.
 
 ## Kurulum
 
@@ -147,7 +168,10 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 | Bildirim ayarları (açılır, ertele, geçmiş, nokta) | ✅ |
 | Panel aç/kapat, SystemUI yenile | ✅ |
 | Notification Multi-Window, panel renklendirme aç/kapa, 24 saat | ✅ |
-| Panel renk düzenleyici, bulanıklık, buton düzeni, saat konumu | 🔒 SystemUI eklentisi |
+| Saat konumu (sol / orta / sağ), tarih, ÖÖ/ÖS | ✅ LSPosed, QuickStar gerekmez |
+| Hızlı panel düğme ızgarası (varsayılan genişlik 5) | ✅ LSPosed, QuickStar gerekmez |
+| Panel renkleri | 🟡 Hex Themer |
+| Panel bulanıklığı | 🔒 SystemUI eklentisi |
 
 ### RegiStar
 | Özellik | A |
@@ -164,7 +188,9 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 | Material You paleti (10 stil, ayrı modül) | ✅ One UI'da 🟡 |
 | Overlay yöneticisi (tüm RRO'ları aç/kapat) | ✅ |
 | Yazı boyutu, koyu/açık mod | ✅ |
-| Tema APK'sı üretme (ikon, panel, klavye, Hex renk paketleri) | 🔒 Samsung Themes servisi |
+| Theme Park'ta yapılmış ikon paketlerini katmanlarıyla açıp düzenleme | ✅ root + LSPosed |
+| Sıfırdan ikon paketi, toplu ve tek tek düzenleme | ✅ root + LSPosed |
+| Tema APK'sı üretme (panel, klavye, Hex renk paketleri) | 🔒 Samsung Themes servisi |
 
 ### Home Up
 | Özellik | A |
@@ -173,7 +199,9 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 | Geri hareketi hassasiyeti (sol/sağ) | ✅ |
 | Uygulama dondur / çöz, durdur, önbellek/veri sil | ✅ |
 | Arka planı temizle, launcher'ı yenile | ✅ |
-| Görev çubuğu fiziği, simge animasyonu, DIY ana ekran, klasör renkleri | 🔒 One UI Home eklentisi |
+| Ana ekran ve uygulama ızgarası, klasör, son uygulamalar düzeni | ✅ LSPosed |
+| Uygulama açılış animasyonu, sayfa döngüsü, bulanıklığı kapatma | ✅ LSPosed |
+| Görev çubuğu fiziği, DIY ana ekran, klasör renkleri | 🔒 One UI Home eklentisi |
 
 ### Good Lock
 | Özellik | A |
@@ -270,8 +298,8 @@ Bu özellikler Good Lock uygulamasının kendi içinde çalışmıyor. Samsung'u
 1. **Samsung modülünü yüklü tutup ayarlarını A'dan yönetmek.** İçe aktar bölümü bunun ilk adımı.
 2. **Özellik başına LSPosed modülü.** SystemUI veya Kamera sınıflarına hook atılır. Her biri ayrı geliştirme ve cihazda test gerektiriyor.
 
-## İkon editörü (Theme Park + Hex One Themer tarzı)
-- Import → Tema/ikon paketi → bir ikona dokun: galeriden (PNG/WebP/GIF), ikon paketinden, videodan hareketli ikon; şekil (daire, squircle, altıgen, kalkan…), plaka rengi/gradyan, çerçeve, 3B derinlik, boyut, hareket efekti.
+## Tek ikon editörü
+- Galeriden (PNG/WebP/GIF), ikon paketinden, videodan hareketli ikon ya da uygulamanın kendi katmanları; düzenleme seçenekleri paket düzenleyiciyle aynı, ek olarak hareket efekti.
 - Sistem ikonları (durum çubuğu `stat_sys_*`, Ayarlar `sec_ic_settings_*`) kaynak adıyla değiştirilir; sistem bölümüne yazılmaz, LSPosed hook ile (soft-root uyumlu).
 - Samsung modüllerini kaldırmadan önce: "Şu anki ikonları A'ya al" + "Tam yedek".
 
@@ -282,7 +310,12 @@ Arama kaydı (+ menüde seçeneği), son aramalarda konum, video 3x/4x, Galaxy S
 
 ## Samsung modüllerini silmeden önce
 
-**Silmeden önce:** A, Theme Park silinirse ikonları önce kendine alır; saat konumunu ve gizli ikonları korur. Home Up ve LockStar'ın ana ekran, klasör, son uygulamalar ve kilit ekranı düzenini A yapamaz; silinince o düzen gider. Bir şey bozulursa: **İçe aktar → Onarım**. Yedekler `/sdcard/A/samsung` ve `/sdcard/A/snapshots` içinde.
+- **Theme Park:** A ikonları önce kendine alır. **Tam yedek** al: Theme Park'ta yaptığın paketler yedekten okunur, silindikten sonra da düzenlenir.
+- **QuickStar:** saat konumu ve gizli ikonlar A'da kalır.
+- **Home Up:** ızgara, klasör, açılış animasyonu ve son uygulamalar ayarlarını A devralır.
+- **LockStar:** kilit ekranı parçalarını A gizler, taşır ve boyutlandırır; saatin biçimi için kilit ekranına uzun bas.
+
+Devralmak için LSPosed'da A açık olmalı. Bir şey bozulursa: **İçe aktar → Onarım**. Yedekler `/sdcard/A/samsung` ve `/sdcard/A/snapshots` içinde.
 
 ## Güvenlik
 

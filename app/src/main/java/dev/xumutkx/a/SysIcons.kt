@@ -72,7 +72,7 @@ fun SysIconCard() {
         if (all.isNotEmpty()) Text("SystemUI · ${all.size} " + tr("ikon adı, aramak için 3 harf yaz"), style = MonoStyle)
         if (name.isNotBlank()) NButton("Düzenle", Modifier.fillMaxWidth().padding(top = 6.dp)) { edit = "res.$name" }
         val used = set.filter { it.startsWith("res.") }
-        if (used.isNotEmpty()) NButton("Sistem ikonlarını sıfırla (${used.size})", Modifier.fillMaxWidth().padding(top = 6.dp)) { used.forEach { IconStore.clear(ctx, it) }; ver++; kotlinx.coroutines.GlobalScope.launch { Root.exec(REFRESH_ONEUI) } }
+        if (used.isNotEmpty()) NButton(tr("Sistem ikonlarını sıfırla") + " (${used.size})", Modifier.fillMaxWidth().padding(top = 6.dp)) { used.forEach { IconStore.clear(ctx, it) }; ver++; kotlinx.coroutines.GlobalScope.launch { Root.exec(REFRESH_ONEUI) } }
     }
     edit?.let { k -> IconEditDialog(k, k.removePrefix("res."), { edit = null }, { ver++ }, res = true) }
 }

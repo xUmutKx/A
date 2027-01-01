@@ -86,6 +86,9 @@ object IconStore {
     fun bytes(ctx: Context, pkg: String): ByteArray? =
         dir(ctx).listFiles { f -> f.nameWithoutExtension == pkg }?.firstOrNull()?.readBytes()
 
+    /** A'nın bu uygulamaya verdiği ikon (hareketliyse ilk karesi); değiştirilmemişse null. */
+    fun preview(ctx: Context, pkg: String): Bitmap? = bytes(ctx, pkg)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) ?: decodeFrames(it).firstOrNull() }
+
     /** Launcher yeniden başlar; yeni ikonlar yüklenir. */
     suspend fun refreshLauncher() { Root.exec("am force-stop com.sec.android.app.launcher; true") }
 }

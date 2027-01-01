@@ -80,6 +80,20 @@ fun ThemeInventory() {
     var open by remember { mutableStateOf<String?>(null) }
     var all by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { packs = IconPacks.list(ctx) }
+    // A'nın değiştirdikleri A'daki haliyle: PackageManager bu süreçte hâlâ sistemdeki ikonu verir
+    fun loadIcons() = scope.launch {
+        val apps = AppCache.load(ctx)
+        val rows = withContext(Dispatchers.IO) {
+            val mine = IconStore.list(ctx).keys
+            apps.mapNotNull { a -> runCatching {
+                val b = (if (a.pkg in mine) IconStore.preview(ctx, a.pkg) else null) ?: ctx.packageManager.getApplicationIcon(a.pkg).toBitmap(128, 128)
+                Triple(b.asImageBitmap(), a.label as String?, a.pkg)
+            }.getOrNull() }
+        }
+        iconPkgs = rows.map { it.third }
+        icons = rows.map { it.first to it.second }
+    }
+    fun changed() { overs = IconStore.list(ctx).keys; if (icons != null) loadIcons() }
 
     Label("Tema ve ikon paketim")
     NCard {
@@ -99,14 +113,7 @@ fun ThemeInventory() {
         Hint("Launcher'da ikonu olmayan, son uygulamalarda ya da bildirimde çıkan uygulamalar dahil.")
         if (capMsg.isNotBlank() && icons == null) Text(capMsg, style = MonoStyle, color = NRed)
         NOutlined(if (icons == null) "İkonlarımın şu anki halini göster" else "Gizle", Modifier.fillMaxWidth()) {
-            if (icons != null) icons = null else scope.launch {
-                val apps = AppCache.load(ctx)
-                val rows = withContext(Dispatchers.IO) {
-                    apps.mapNotNull { a -> runCatching { Triple(ctx.packageManager.getApplicationIcon(a.pkg).toBitmap(128, 128).asImageBitmap(), a.label as String?, a.pkg) }.getOrNull() }
-                }
-                iconPkgs = rows.map { it.third }
-                icons = rows.map { it.first to it.second }
-            }
+            if (icons != null) icons = null else loadIcons()
         }
         if (icons != null) {
             Spacer(Modifier.height(6.dp))
@@ -122,13 +129,13 @@ fun ThemeInventory() {
                             if (!isDefaultIcon(ctx, d)) { IconStore.saveBitmap(ctx, p, d.toBitmap(192, 192), "none"); k++ } } }
                         k
                     }
-                    overs = IconStore.list(ctx).keys
+                    changed()
                     IconStore.refreshLauncher()
                     capMsg = tr("A'ya alındı: ") + n + tr(" ikon. Samsung ikon paketini silsen de bunlar kalır.")
                 }
             }
-            if (overs.isNotEmpty()) NOutlined("A'nın tüm ikon değişikliklerini sıfırla (${overs.size})", Modifier.fillMaxWidth()) {
-                IconStore.clearAll(ctx); overs = emptySet(); scope.launch { IconStore.refreshLauncher() }
+            if (overs.isNotEmpty()) NOutlined(tr("A'nın tüm ikon değişikliklerini sıfırla") + " (${overs.size})", Modifier.fillMaxWidth()) {
+                IconStore.clearAll(ctx); changed(); scope.launch { IconStore.refreshLauncher() }
             }
             if (capMsg.isNotBlank()) Text(capMsg, style = MonoStyle, color = NRed)
         }
@@ -137,8 +144,8 @@ fun ThemeInventory() {
             val marks = l.indices.filter { iconPkgs.getOrNull(it) in overs }.toSet()
             Grid(l, marks) { i -> iconPkgs.getOrNull(i)?.let { edit = it to (l[i].second ?: it) } }
         }
-        if (all) AllAppIcons { all = false; overs = IconStore.list(ctx).keys }
-        open?.let { id -> packs?.firstOrNull { it.id == id }?.let { p -> PackEditor(p) { open = null; overs = IconStore.list(ctx).keys } } }
-        edit?.let { (p, n) -> IconEditDialog(p, n, { edit = null }, { overs = IconStore.list(ctx).keys }) }
+        if (all) AllAppIcons { all = false; changed() }
+        open?.let { id -> packs?.firstOrNull { it.id == id }?.let { p -> PackEditor(p) { open = null; changed() } } }
+        edit?.let { (p, n) -> IconEditDialog(p, n, { edit = null }, { changed() }) }
     }
 }

@@ -12,6 +12,8 @@ object L {
 fun tr(s: String): String = if (L.en) EN[s] ?: s else TR[s] ?: s
 
 private val EN: Map<String, String> = hashMapOf(
+    "Sistem ikonlarını sıfırla" to "Reset system icons",
+    "A'nın tüm ikon değişikliklerini sıfırla" to "Reset all of A's icon changes",
     "Theme Park şekilleri" to "Theme Park shapes",
     "Tonlu" to "Shaded",
     "Düz boya" to "Flat fill",

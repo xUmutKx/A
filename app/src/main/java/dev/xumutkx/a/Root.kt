@@ -13,7 +13,8 @@ object Root {
     @Volatile var available: Boolean? = null
 
     fun execBlocking(cmd: String): Res = try {
-        val p = ProcessBuilder("su", "-c", cmd).start()
+        // SystemUI yenilenince One UI düğme düzenini sıfırlar: açıldıktan sonra geri yaz
+        val p = ProcessBuilder("su", "-c", if (SYSUI_RESTART in cmd) QsGrid.later(4, 6) + "\n" + cmd else cmd).start()
         val out = p.inputStream.bufferedReader().readText()
         val err = p.errorStream.bufferedReader().readText()
         Res(p.waitFor(), out.trim(), err.trim())

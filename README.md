@@ -89,13 +89,16 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 - **Tek tek:** ikona dokun; ayrı düzenle ya da başka paketten ikon seç. Kırmızı nokta: ayrı düzenlenmiş.
 - **Bütün uygulamalar** listededir: dosya seçici, WebUI, paket yükleyici gibi launcher'da görünmeyen sistem uygulamaları da. Filtre: Ana ekran · Sistem ve gizli · Pakette yok.
 - **Pakette olmayanlar otomatik uydurulur:** paket tek renkliyse (ör. siyah üstüne beyaz çizgi) ikon aynı renge, zemine ve boyuta çevrilir. **Uymayanları temaya uydur** pakette olup renkli kalanları da çevirir.
-- **UYGULA** ikonları One UI'ın kendi okuduğu klasöre (`/data/overlays/themepark/icons`) yazar; ana ekran, son uygulamalar, bildirimler ve sistem ekranları LSPosed olmadan görür. Theme Park'ta en az bir kez ikon paketi uygulanmış olmalı.
+- **UYGULA** ikonları One UI'ın kendi okuduğu klasöre (`/data/overlays/themepark/icons`) yazar; ana ekran, son uygulamalar, bildirimler ve sistem ekranları LSPosed olmadan görür. Theme Park kurulu olmasa da çalışır: klasör yoksa A kurar.
 - Theme Park'ta yaptığın paketi düzenlersen sonucu Theme Park'a **"<ad> A"** adıyla da kaydedilir. Asıl paket değişmez, A'daki düzenleme kaldığı yerden sürer.
 - Klasörün önceki hali `/sdcard/A/themepark` içine yedeklenir; ikon değişikliklerini sıfırlayınca geri yazılır.
+- **Theme Park silinse de** paketlerin durur: A onları her açılışta `/sdcard/A/themepark/saved` içine kopyalar ve oradan düzenler. En son uygulanan ikonlar listede **Theme Park yedeği** olarak kalır.
+- **Secure Folder** filtresi, yalnızca Secure Folder'da kurulu uygulamaları da gösterir. İki tarafta da kurulu uygulamanın ikonu ortaktır.
+- **Secure Folder'ın kendi ikonu** (One UI 8+) orada ayrıca saklanır. UYGULA'dan sonra: Secure Folder → ⋮ → Özelleştir → Sıfırla → Kaydet.
 - Theme Park kuruluysa şekilleri (yıldız, bulut, kalp…) de listeye gelir.
 - **Tüm uygulama ikonları:** launcher'da ikonu olmayan, yalnızca son uygulamalarda ya da bildirimde görünen uygulamalar dahil.
 
-> Root gerekir. LSPosed yalnızca hareketli ikonlar, durum çubuğu ikonları ve Theme Park klasörü olmayan telefonlar için gerekir. Efektler A'nın kendi koduyla çizilir, düzenlediğin ikonlar Theme Park'takiyle birebir aynı olmayabilir.
+> Root gerekir. LSPosed yalnızca hareketli ikonlar, durum çubuğu ikonları ve `/data/overlays` olmayan eski One UI sürümleri için gerekir. Efektler A'nın kendi koduyla çizilir, düzenlediğin ikonlar Theme Park'takiyle birebir aynı olmayabilir.
 
 ## Kurulum
 
@@ -172,7 +175,7 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 | Panel aç/kapat, SystemUI yenile | ✅ |
 | Notification Multi-Window, panel renklendirme aç/kapa, 24 saat | ✅ |
 | Saat konumu (sol / orta / sağ), tarih, ÖÖ/ÖS | ✅ LSPosed, QuickStar gerekmez |
-| Hızlı panel düğme ızgarası (varsayılan genişlik 5) | ✅ LSPosed, QuickStar gerekmez |
+| Hızlı panel düğme ızgarası (varsayılan açık, 5; güncelleme ve yeniden başlatmada korunur) | ✅ LSPosed, QuickStar gerekmez |
 | Panel renkleri | 🟡 Hex Themer |
 | Panel bulanıklığı | 🔒 SystemUI eklentisi |
 

@@ -172,6 +172,7 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
                         base != null -> Image(remember(base, design) { applyDesign(base!!, design).asImageBitmap() }, label, m)
                     }
                 }
+                if (pkg == SECURE_FOLDER) SecureFolderHint()
                 NButton("İkon paketinden seç", Modifier.fillMaxWidth()) { packOpen = true }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     NOutlined("Galeri", Modifier.weight(1f)) { pickImg.launch("image/*") }

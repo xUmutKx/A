@@ -51,6 +51,9 @@ object IconPacks {
     private const val TP_ICONS = "/data/overlays/themepark/icons"
     private const val TP_SAVED = "/data/data/com.samsung.android.themedesigner/files/theme_appicon/saved"
     private const val TP_BACKUP = "/data/media/0/A/samsung/com.samsung.android.themedesigner/files/theme_appicon/saved"
+    /** Paketler her listelendiğinde buraya da kopyalanır: Theme Park silinse de düzenlenebilsin. */
+    private const val TP_KEEP = "/data/media/0/A/themepark/saved"
+    private const val TP_LAST = "/data/media/0/A/themepark/last"
     private const val PLACEHOLDER = "themedesigner.placeholder_"
     private val ORDER = listOf(PackInfo.Kind.SAVED, PackInfo.Kind.FILES, PackInfo.Kind.SAMSUNG, PackInfo.Kind.LAUNCHER, PackInfo.Kind.OWN)
     private val INTENTS = listOf("org.adw.launcher.THEMES", "org.adw.launcher.icons.ACTION_PICK_ICON", "com.novalauncher.THEME", "com.gau.go.launcherex.theme",
@@ -130,7 +133,7 @@ object IconPacks {
             else if (l.isNotBlank() && '/' !in name && '.' in name.removeSuffix(".png")) runCatching { File(tp, name).writeBytes(android.util.Base64.decode(l, android.util.Base64.DEFAULT)) }
         }
         // 3) Theme Park'ta yapılıp kaydedilen paketler: katmanları, rengi ve efektiyle. Theme Park silindiyse A'nın yedeğinden
-        Root.execBlocking(Root.global("for f in $TP_SAVED/*/save_data.zip $TP_BACKUP/*/save_data.zip; do [ -f \"\$f\" ] && stat -c '%s %Y %n' \"\$f\"; done; true")).out.lines().forEach { l ->
+        Root.execBlocking(Root.global("for d in $TP_SAVED/*; do [ -f \"\$d/save_data.zip\" ] && { n=\"\${d##*/}\"; mkdir -p \"$TP_KEEP/\$n\"; cp -u \"\$d/save_data.zip\" \"$TP_KEEP/\$n/\"; }; done; for f in $TP_SAVED/*/save_data.zip $TP_KEEP/*/save_data.zip $TP_BACKUP/*/save_data.zip; do [ -f \"\$f\" ] && stat -c '%s %Y %n' \"\$f\"; done; true")).out.lines().forEach { l ->
             val (size, time, path) = l.trim().split(' ', limit = 3).takeIf { it.size == 3 } ?: return@forEach
             val n = path.removeSuffix("/save_data.zip").substringAfterLast('/')
             if ("@tp/$n" in out) return@forEach
@@ -138,6 +141,13 @@ object IconPacks {
             if (!f.exists() && !pull(path, f)) return@forEach
             out["@tp/$n"] = PackInfo("@tp/$n", n, n == applied, PackInfo.Kind.SAVED, f.path)
         }
+        // Theme Park'ın en son uyguladığı ikonların yedeği (klasör silinmişse)
+        val last = File(dir, "tplast").apply { deleteRecursively(); mkdirs() }; var ln = ""
+        Root.lines(Root.global("for f in $TP_LAST/*.png; do [ -f \"\$f\" ] && { echo \"#\${f##*/}\"; base64 -w 0 \"\$f\"; echo; }; done; true")) { l ->
+            if (l.startsWith("#")) ln = l.drop(1).takeIf { PLACEHOLDER !in it } ?: ""
+            else if (l.isNotBlank() && '/' !in ln && '.' in ln.removeSuffix(".png")) runCatching { File(last, ln).writeBytes(android.util.Base64.decode(l, android.util.Base64.DEFAULT)) }
+        }
+        if (!last.listFiles().isNullOrEmpty()) out["@tplast"] = PackInfo("@tplast", tr("Theme Park yedeği"), false, PackInfo.Kind.FILES, last.path)
         if (!tp.listFiles().isNullOrEmpty() && out["@tp/$applied"] == null)
             out["@themepark"] = PackInfo("@themepark", applied.ifBlank { "Theme Park" }, true, PackInfo.Kind.FILES, tp.path)
         dir.listFiles { f -> f.isFile && f.name !in keep }?.forEach { it.delete() }
@@ -372,7 +382,7 @@ fun appLayers(ctx: Context, pkg: String): Layers? {
 
 /** Uygulamanın kendi APK'sındaki (temasız) ikon: orig = tamamı, fg / bg = ön ve arka katman, mono = tek renk katman. */
 fun iconLayer(ctx: Context, pkg: String, layer: String): Bitmap? = runCatching {
-    val pm = ctx.packageManager; val ai = pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)
+    val pm = ctx.packageManager; val ai = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: SecureFolder.info(pkg) ?: pm.getApplicationInfo(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES)
     val res = pm.getResourcesForApplication(ai)
     val d = ai.icon.takeIf { it != 0 }?.let { res.getDrawableForDensity(it, 640, null) } ?: return null
     if (layer == "orig") return drawableBitmap(d)

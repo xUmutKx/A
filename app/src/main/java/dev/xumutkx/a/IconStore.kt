@@ -98,7 +98,8 @@ object IconStore {
 
 /** LSPosed hook'unun (launcher / SystemUI süreci) ikon dosyalarını okuduğu salt-okunur sağlayıcı. */
 class IconProvider : ContentProvider() {
-    override fun onCreate() = true
+    // Her süreç açılışında ilk çalışan yer: düğme düzeni burada yüklenir
+    override fun onCreate(): Boolean { context?.let { c -> runCatching { QsGrid.init(c) } }; return true }
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val ctx = context ?: return null
         val pkg = uri.lastPathSegment ?: return null

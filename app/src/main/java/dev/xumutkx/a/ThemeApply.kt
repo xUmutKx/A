@@ -15,7 +15,7 @@ import java.io.File
 /**
  * İkonları Theme Park'ın yaptığı gibi sisteme yazar: /data/overlays/themepark/icons/<paket>.png. Bu klasörü One UI'ın
  * kendisi okuduğundan ana ekran, son uygulamalar, bildirimler, dosya seçici, Ayarlar… hepsi LSPosed olmadan görür.
- * Klasörün ilk hali /sdcard/A/themepark içine yedeklenir; A'dan kaldırılan ikon oradaki haline döner.
+ * Theme Park kurulu değilse klasörü A kurar. Klasörün ilk hali /sdcard/A/themepark içine yedeklenir; A'dan kaldırılan ikon oradaki haline döner.
  */
 object ThemeApply {
     private const val DIR = "/data/overlays/themepark/icons"
@@ -25,30 +25,42 @@ object ThemeApply {
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
+    // § = $ (Kotlin'de kaçışsız okunabilsin diye)
     private fun script(stage: String) = """
 D=$DIR; B=$BK; S=${q(stage)}
-REF=${'$'}(ls ${'$'}D/*.png 2>/dev/null | head -1); [ -z "${'$'}REF" ] && { echo NODIR; exit 0; }
-P=${'$'}(ls -t ${'$'}D/*placeholder_* 2>/dev/null | head -1)
-U=${'$'}(stat -c %u:%g "${'$'}REF"); M=${'$'}(stat -c %a "${'$'}REF"); C=${'$'}(stat -c %C "${'$'}REF" 2>/dev/null)
-if [ ! -f ${'$'}B/ok ] || { [ -n "${'$'}P" ] && [ "${'$'}P" -nt ${'$'}B/ok ]; }; then
-  rm -rf $BK/icons; mkdir -p $BK/icons && cp ${'$'}D/*.png ${'$'}B/icons/ || { echo NOBACKUP; exit 0; }
-  : > ${'$'}B/changed; touch ${'$'}B/ok
+[ -d /data/overlays ] || { echo NODIR; exit 0; }
+REF=§(ls §D/*.png 2>/dev/null | head -1)
+if [ -z "§REF" ]; then
+  # Theme Park silinmiş ya da başka paket uygulanmış: klasörü A kurar. Önceki paketin yedeği "last" olarak kalır
+  if ls $BK/icons/*.png >/dev/null 2>&1; then rm -rf $BK/last; mv $BK/icons $BK/last; fi
+  mkdir -p §B/icons §D || { echo NODIR; exit 0; }
+  : > §B/changed; touch §B/ok
+  U=§(stat -c %u:%g /data/overlays); chown §U §{D%/icons} §D; chmod 755 §{D%/icons} §D; restorecon -R §{D%/icons} 2>/dev/null
+  M=644; C=§(stat -c %C §D 2>/dev/null)
 else
-  while read -r n; do [ -n "${'$'}n" ] || continue
-    if [ -f "${'$'}B/icons/${'$'}n" ]; then cat "${'$'}B/icons/${'$'}n" > "${'$'}D/${'$'}n"; else rm -f "${'$'}D/${'$'}n"; fi
-  done < ${'$'}B/changed
+  P=§(ls -t §D/*placeholder_* 2>/dev/null | head -1)
+  U=§(stat -c %u:%g "§REF"); M=§(stat -c %a "§REF"); C=§(stat -c %C "§REF" 2>/dev/null)
+  if [ ! -f §B/ok ] || { [ -n "§P" ] && [ "§P" -nt §B/ok ]; }; then
+    rm -rf $BK/icons; mkdir -p $BK/icons && cp §D/*.png §B/icons/ || { echo NOBACKUP; exit 0; }
+    : > §B/changed; touch §B/ok
+  else
+    while read -r n; do [ -n "§n" ] || continue
+      if [ -f "§B/icons/§n" ]; then cat "§B/icons/§n" > "§D/§n"; else rm -f "§D/§n"; fi
+    done < §B/changed
+  fi
 fi
-: > ${'$'}B/changed; k=0
-for f in "${'$'}S"/*.png; do [ -f "${'$'}f" ] || continue; n=${'$'}{f##*/}
-  echo "${'$'}n" >> ${'$'}B/changed
-  cat "${'$'}f" > "${'$'}D/${'$'}n" || continue
-  chown ${'$'}U "${'$'}D/${'$'}n"; chmod ${'$'}M "${'$'}D/${'$'}n"; [ -n "${'$'}C" ] && chcon "${'$'}C" "${'$'}D/${'$'}n" 2>/dev/null
-  k=${'$'}((k+1))
+: > §B/changed; k=0
+for f in "§S"/*.png; do [ -f "§f" ] || continue; n=§{f##*/}
+  echo "§n" >> §B/changed
+  cat "§f" > "§D/§n" || continue
+  chown §U "§D/§n"; chmod §M "§D/§n"; [ -n "§C" ] && [ "§C" != "?" ] && chcon "§C" "§D/§n" 2>/dev/null
+  k=§((k+1))
 done
-echo "OK ${'$'}k"
-""".trim()
+[ §k = 0 ] && rmdir §D 2>/dev/null
+echo "OK §k"
+""".trim().replace('§', '$')
 
-    /** A'daki bütün ikon değişikliklerini sisteme yazar. Dönen: yazılan sayı; null ise Theme Park klasörü yok. */
+    /** A'daki bütün ikon değişikliklerini sisteme yazar. Dönen: yazılan sayı; null ise bu One UI sürümü bu yolu desteklemiyor. */
     suspend fun push(ctx: Context): Int? = withContext(Dispatchers.IO) {
         val stage = File(ctx.cacheDir, "tpstage").apply { deleteRecursively(); mkdirs() }
         IconStore.list(ctx).values.filter { !it.pkg.startsWith("res.") }.forEach { o ->
@@ -65,7 +77,7 @@ echo "OK ${'$'}k"
 
     /** Açık uygulamaların ikon önbelleğini, Theme Park'ın yaptığı gibi yapılandırma değişikliğiyle boşaltır. */
     suspend fun refresh(all: Boolean) {
-        Root.exec(ICON_CACHE + "; am force-stop com.google.android.documentsui; am force-stop com.android.documentsui; " + (if (all) "$REFRESH_ONEUI; " else "") + Bridge.cmd("theme") + "; true")
+        Root.exec(ICON_CACHE + "; am force-stop com.google.android.documentsui; am force-stop com.android.documentsui; am kill --user all $SECURE_FOLDER; " + (if (all) "$REFRESH_ONEUI; " else "") + Bridge.cmd("theme") + "; true")
     }
 
     /**
@@ -96,7 +108,7 @@ echo "OK ${'$'}k"
             }
             val r = Root.execBlocking(Root.global("""
 SRC=$SAVED/${q(pack.label)}; [ -d "${'$'}SRC" ] || SRC=$SAVED; N=$SAVED/${q(name)}
-[ -d $SAVED ] || exit 0
+[ -d $SAVED ] && pm path $TP >/dev/null 2>&1 || exit 0
 U=${'$'}(stat -c %u:%g "${'$'}SRC"); am force-stop $TP
 mkdir -p "${'$'}N/assets/preview" && cat ${q(zip.path)} > "${'$'}N/save_data.zip" && cat ${q(thumb!!.path)} > "${'$'}N/assets/preview/thumbnail_iconpack.jpg" || exit 0
 chown -R ${'$'}U "${'$'}N"; chmod -R u+rwX "${'$'}N"; restorecon -R "${'$'}N" 2>/dev/null; echo SAVED

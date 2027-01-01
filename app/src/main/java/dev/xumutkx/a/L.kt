@@ -12,6 +12,12 @@ object L {
 fun tr(s: String): String = if (L.en) EN[s] ?: s else TR[s] ?: s
 
 private val EN: Map<String, String> = hashMapOf(
+    "Theme Park yedeği" to "Theme Park backup",
+    "Silinmiş paketin yedeği · düzenle" to "Backup of the removed pack · edit",
+    "Ana tarafta da kurulu olan uygulamanın ikonu iki tarafta aynıdır." to "An app that is also installed on the main side shares one icon on both sides.",
+    "Sisteme yazılamadı. İkonlar yalnızca LSPosed'da A açıksa görünür." to "Couldn't write to the system. Icons only show if A is enabled in LSPosed.",
+    "Secure Folder kendi ikonunu ayrıca saklar. UYGULA'dan sonra: Secure Folder → ⋮ → Özelleştir → Sıfırla → Kaydet. Verilerin silinmez, yalnızca ad ve ikon sıfırlanır." to "Secure Folder stores its own icon separately. After APPLY: Secure Folder → ⋮ → Customize → Reset → Save. Your data stays; only the name and icon are reset.",
+    "Secure Folder'ı aç" to "Open Secure Folder",
     "Sistem ve gizli" to "System and hidden",
     "Pakette yok" to "Not in pack",
     "Uymayanları temaya uydur" to "Restyle icons that don't match",

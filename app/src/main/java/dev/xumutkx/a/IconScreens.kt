@@ -129,7 +129,7 @@ fun PackPicker(pkg: String?, title: String, onDismiss: () -> Unit, onPick: (Bitm
     }
 }
 
-private class IconApp(val pkg: String, val label: String, val launcher: Boolean)
+private class IconApp(val pkg: String, val label: String, val launcher: Boolean, val secure: Boolean)
 
 /** Bildirimi ya da son uygulamalarda kartı olan paketler (root). */
 private suspend fun seenPackages(): Pair<Set<String>, Set<String>> {
@@ -154,7 +154,8 @@ fun AllAppIcons(onDismiss: () -> Unit) {
         value = withContext(Dispatchers.IO) {
             val pm = ctx.packageManager
             val la = pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName }.toSet()
-            pm.getInstalledApplications(0).map { a: ApplicationInfo -> IconApp(a.packageName, a.loadLabel(pm).toString(), a.packageName in la) }.sortedBy { it.label.lowercase() }
+            val sf = SecureFolder.load(ctx)
+            (pm.getInstalledApplications(0) + sf.mapNotNull { SecureFolder.info(it) }).distinctBy { it.packageName }.map { a: ApplicationInfo -> IconApp(a.packageName, a.loadLabel(pm).toString(), a.packageName in la, a.packageName in sf) }.sortedBy { it.label.lowercase() }
         }
     }
     val seen by produceState<Pair<Set<String>, Set<String>>?>(null, ver) { value = seenPackages() }
@@ -165,13 +166,14 @@ fun AllAppIcons(onDismiss: () -> Unit) {
                 "Bildirim" -> seen?.first?.contains(a.pkg) == true
                 "Son kullanılan" -> seen?.second?.contains(a.pkg) == true
                 "Değiştirilen" -> a.pkg in overs
+                "Secure Folder" -> a.secure
                 else -> true
             }) && (q.isBlank() || a.label.contains(q, true) || a.pkg.contains(q, true))
         }
     }
     FullDialog(tr("Tüm uygulama ikonları"), q, "Uygulama ara…", { q = it }, onDismiss, { ver++ }) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("İkonu olmayan", "Bildirim", "Son kullanılan", "Değiştirilen", "Tümü").forEach { m -> Pill(m, mode == m) { mode = m } }
+            listOf("İkonu olmayan", "Bildirim", "Son kullanılan", "Değiştirilen", "Secure Folder", "Tümü").forEach { m -> Pill(m, mode == m) { mode = m } }
         }
         if (apps == null || (seen == null && (mode == "Bildirim" || mode == "Son kullanılan"))) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NRed, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
         LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -184,7 +186,7 @@ fun AllAppIcons(onDismiss: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
                     .clickable { edit = a }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val mine by produceState<ImageBitmap?>(null, a.pkg, overs) {
-                        value = if (a.pkg !in overs) null else withContext(Dispatchers.IO) { IconStore.bytes(ctx, a.pkg)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }
+                        value = if (a.pkg !in overs) (if (SecureFolder.info(a.pkg) == null) null else withContext(Dispatchers.IO) { iconLayer(ctx, a.pkg, "orig")?.asImageBitmap() }) else withContext(Dispatchers.IO) { IconStore.bytes(ctx, a.pkg)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }
                     }
                     val im = mine
                     if (im != null) Image(im, null, Modifier.size(36.dp)) else AppIcon(a.pkg)

@@ -103,7 +103,7 @@ fun ThemeInventory() {
         l?.forEach { p ->
             SettingRow(p.label, when (p.kind) {
                 PackInfo.Kind.SAVED -> if (p.active) "Theme Park paketin · uygulanan · düzenle" else "Theme Park paketin · düzenle"
-                PackInfo.Kind.FILES -> "Theme Park · uygulanan ikonlar · düzenle"
+                PackInfo.Kind.FILES -> if (!p.active) "Silinmiş paketin yedeği · düzenle" else "Theme Park · uygulanan ikonlar · düzenle"
                 PackInfo.Kind.OWN -> "Theme Park'taki gibi sıfırdan paket yap"
                 PackInfo.Kind.LAUNCHER -> "Launcher ikon paketi · düzenle"
                 else -> if (p.active) "Aktif ikon paketi · düzenle" else "Galaxy Themes paketi · düzenle" },

@@ -483,18 +483,12 @@ fun QuickScreen() {
 fun QsGridCard() {
     val ctx = LocalContext.current
     val su = rememberSu()
-    var on by remember { mutableStateOf(ctx.readSetting(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix") == "1") }
-    val w = remember { (ctx.readSetting(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix_width")?.toIntOrNull() ?: -1).let { if (it in 0..10) it else 5 } }
+    var w by remember { mutableIntStateOf(QsGrid.get(ctx)) }
+    fun apply(v: Int) { w = v; QsGrid.set(ctx, v); su(QsGrid.cmd()) }
     Label(tr("Hızlı panel düğmeleri"))
     NCard {
-        SwitchRow("Düğme sayısını değiştir", tr("Açınca aşağıdaki ayara göre bir satıra daha çok ya da daha az düğme sığar."), on, Icons.Rounded.GridView) {
-            on = it
-            su(put(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix", if (it) "1" else "0") +
-                (if (it) "; " + put(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix_width", "$w") else ""))
-        }
-        if (on) ValueSlider(tr("Düğme genişliği (sağa = daha çok düğme)"), w.toFloat(), 0f..10f, steps = 9, fmt = { "${it.roundToInt()}" }, onChange = {}) {
-            su(put(Ns.GLOBAL, "quickstar_qs_tile_layout_custom_matrix_width", "${it.roundToInt()}"))
-        }
+        SwitchRow("Düğme sayısını değiştir", tr("Açınca aşağıdaki ayara göre bir satıra daha çok ya da daha az düğme sığar."), w >= 0, Icons.Rounded.GridView) { apply(if (it) 5 else -1) }
+        if (w >= 0) ValueSlider(tr("Düğme genişliği (sağa = daha çok düğme)"), w.toFloat(), 0f..10f, steps = 9, fmt = { "${it.roundToInt()}" }, onChange = {}) { apply(it.roundToInt()) }
     }
 }
 

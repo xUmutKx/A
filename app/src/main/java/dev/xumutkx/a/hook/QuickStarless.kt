@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XC_MethodReplacement
+import de.robv.android.xposed.XSharedPreferences
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 
@@ -25,7 +26,29 @@ object QuickStarless {
     private const val BACKUP = "$PKG.SlimIndicatorSettingsBackUpManager"
     private const val QUICKSTAR = "com.samsung.android.qstuner"
 
-    fun install(cl: ClassLoader) {
+    private const val GRID = "quickstar_qs_tile_layout_custom_matrix"
+
+    /** A'daki düğme düzenini (qs_grid: 0..10, -1 kapalı) SystemUI içinden yazar ve sıfırlanırsa geri koyar. */
+    private fun keepGrid(ctx: Context, prefs: XSharedPreferences) {
+        val cr = ctx.contentResolver; var left = 20
+        fun fix() {
+            prefs.reload(); val w = prefs.getInt("qs_grid", -1)
+            if (w < 0 || left <= 0) return
+            val g = android.provider.Settings.Global.getInt(cr, GRID, 0); val gw = android.provider.Settings.Global.getInt(cr, GRID + "_width", -1)
+            if (g == 1 && gw == w) return
+            left--
+            android.provider.Settings.Global.putInt(cr, GRID + "_width", w); android.provider.Settings.Global.putInt(cr, GRID, 1)
+        }
+        val h = Handler(Looper.getMainLooper())
+        // A önce tercihi, sonra ayarı yazar; kısa bekleme tercihin diske inmesi için
+        val task = Runnable { runCatching { fix() } }
+        cr.registerContentObserver(android.provider.Settings.Global.getUriFor(GRID), false, object : android.database.ContentObserver(h) {
+            override fun onChange(self: Boolean) { h.removeCallbacks(task); h.postDelayed(task, 1500) }
+        })
+        h.postDelayed(task, 3000)
+    }
+
+    fun install(cl: ClassLoader, prefs: XSharedPreferences) {
         runCatching {
             val n = XposedBridge.hookAllMethods(XposedHelpers.findClass(BACKUP, cl), "onPluginDisconnected", object : XC_MethodReplacement() {
                 override fun replaceHookedMethod(p: MethodHookParam): Any? { XposedBridge.log("A[qs_less]: QuickStar sıfırlaması engellendi"); return null }
@@ -39,7 +62,7 @@ object QuickStarless {
                 val ctx = p.args.firstOrNull { it is Context } as? Context ?: return
                 val med = p.thisObject
                 // Kurucu bitince alanlar dolu olsun diye ana iş parçacığında
-                Handler(Looper.getMainLooper()).post { runCatching { connect(med, ctx) }.onFailure { XposedBridge.log("A[qs_less]: bağlama: $it") } }
+                Handler(Looper.getMainLooper()).post { runCatching { connect(med, ctx) }.onFailure { XposedBridge.log("A[qs_less]: bağlama: $it") }; runCatching { if (!quickStarOn(ctx)) keepGrid(ctx, prefs) } }
             }
         })
 

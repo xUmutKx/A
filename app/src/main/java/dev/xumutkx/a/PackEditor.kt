@@ -51,7 +51,7 @@ private fun writeEdit(ctx: Context, id: String, e: PackEdit) {
     File(d, "edit.json").writeText(JSONObject().put("base", e.base?.encode() ?: "").put("rest", e.rest).put("fit", e.fit).put("own", JSONObject(e.own.mapValues { it.value.encode() })).toString())
 }
 
-private class EditApp(val pkg: String, val label: String, val item: PackItem?, val launcher: Boolean)
+private class EditApp(val pkg: String, val label: String, val item: PackItem?, val launcher: Boolean, val secure: Boolean = false)
 
 /** İkonun son hali. own: bu ikona özel düzenleme; yoksa paketin düzenlemesi, ikonun kayıtlı rengi/efekti korunarak. */
 private fun renderApp(ctx: Context, app: EditApp, data: PackData, base: Design, own: Design?, swap: File?, size: Int = 192, fit: Boolean = false): Bitmap? = runCatching {
@@ -99,10 +99,11 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
         apps = withContext(Dispatchers.IO) {
             val pm = ctx.packageManager
             val la = pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName }.toSet()
+            val sf = SecureFolder.load(ctx)
             d.style
             // ikonu olan her paket: dosya seçici, WebUI, yükleyici gibi launcher'da görünmeyenler de
-            pm.getInstalledApplications(0).filter { it.icon != 0 || it.packageName in la || d.forPkg(it.packageName) != null }
-                .map { EditApp(it.packageName, it.loadLabel(pm).toString(), d.forPkg(it.packageName), it.packageName in la) }
+            (pm.getInstalledApplications(0) + sf.mapNotNull { SecureFolder.info(it) }).distinctBy { it.packageName }.filter { it.icon != 0 || it.packageName in la || d.forPkg(it.packageName) != null }
+                .map { EditApp(it.packageName, it.loadLabel(pm).toString(), d.forPkg(it.packageName), it.packageName in la, it.packageName in sf) }
                 .sortedWith(compareByDescending<EditApp> { it.launcher }.thenByDescending { it.item != null }.thenBy { it.label.lowercase() })
         }
         if (base == null) base = start.base ?: d.d0
@@ -110,14 +111,15 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
     }
     val d = data; val b = base
     fun keep() = b?.let { writeEdit(ctx, pack.id, PackEdit(it, own, rest, fit)) }
-    val list = remember(apps, q, rest, swaps, show) { apps.orEmpty().filter { a -> (when (show) { "Ana ekran" -> a.launcher; "Sistem ve gizli" -> !a.launcher; "Pakette yok" -> a.item == null; else -> true }) && (rest || a.item != null || a.pkg in swaps) && (q.isBlank() || a.label.contains(q, true) || a.pkg.contains(q, true)) } }
+    val list = remember(apps, q, rest, swaps, show) { apps.orEmpty().filter { a -> (when (show) { "Ana ekran" -> a.launcher; "Sistem ve gizli" -> !a.launcher; "Secure Folder" -> a.secure; "Pakette yok" -> a.item == null; else -> true }) && (rest || a.item != null || a.pkg in swaps) && (q.isBlank() || a.label.contains(q, true) || a.pkg.contains(q, true)) } }
 
     FullDialog(pack.label, q, "Uygulama ara…", { q = it }, { keep(); onDismiss() }, { IconPacks.forget(); ver++ }) {
         if (d == null || b == null) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp), color = NRed, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest); return@FullDialog }
         if (d.items.isEmpty()) Hint("Bu pakette gösterilebilir ikon yok.")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Tümü", "Ana ekran", "Sistem ve gizli", "Pakette yok").forEach { m -> Pill(m, show == m) { show = m } }
+            (listOf("Tümü", "Ana ekran", "Sistem ve gizli", "Pakette yok") + if (apps.orEmpty().any { it.secure }) listOf("Secure Folder") else emptyList()).forEach { m -> Pill(m, show == m) { show = m } }
         }
+        if (show == "Secure Folder") Hint("Ana tarafta da kurulu olan uygulamanın ikonu iki tarafta aynıdır.")
         LazyVerticalGrid(GridCells.Adaptive(66.dp), Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
             items(list, key = { it.pkg }) { a ->
                 val img by produceState<Bitmap?>(null, a, b, own[a.pkg], swaps[a.pkg], fit) { withContext(Dispatchers.Default) { renderApp(ctx, a, d, b, own[a.pkg], swaps[a.pkg], 128, fit) }?.let { value = it } }
@@ -156,7 +158,7 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
                 val n = IconStore.refreshLauncher(ctx, true); busy = false
                 IconPacks.forget()
                 msg = if (n != null) tr("Uygulandı") + ": $n" + (if (copy != null) " · Theme Park: $copy" else "")
-                    else tr("Theme Park'ın ikon klasörü yok. Theme Park'ta herhangi bir ikon paketini bir kez uygula, sonra burada tekrar UYGULA de.")
+                    else tr("Sisteme yazılamadı. İkonlar yalnızca LSPosed'da A açıksa görünür.")
                 android.widget.Toast.makeText(ctx.applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
                 if (copy == pack.label) onDismiss()
             }
@@ -191,6 +193,7 @@ private fun OneIcon(ctx: Context, a: EditApp, data: PackData, base: Design, own:
                         design = design.copy(x = (design.x + pan.x / side).coerceIn(-0.5f, 0.5f), y = (design.y + pan.y / side).coerceIn(-0.5f, 0.5f), scale = (design.scale * zoom).coerceIn(0.3f, 1.8f))
                     }
                 }, Alignment.Center) { img?.let { i -> Image(remember(i) { i.asImageBitmap() }, a.label, Modifier.size(96.dp)) } }
+                if (a.pkg == SECURE_FOLDER) SecureFolderHint()
                 NOutlined("Başka ikon seç", Modifier.fillMaxWidth()) { pick = true }
                 DesignControls(design, base) { design = it }
                 if (own != null || swap != null) NOutlined("Pakete uydur", Modifier.fillMaxWidth()) { onReset() }
@@ -199,4 +202,12 @@ private fun OneIcon(ctx: Context, a: EditApp, data: PackData, base: Design, own:
         confirmButton = { TextButton({ onSave(design) }) { Text(tr("TAMAM"), color = NRed, fontFamily = Mono) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("VAZGEÇ"), color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } })
     if (pick) PackPicker(a.pkg, a.label, onDismiss = { pick = false }) { b -> onSwap(b); pick = false }
+}
+
+/** One UI 8'den beri Secure Folder ikonunu kendi içinde saklar; paketteki ikon ancak orada sıfırlanınca görünür. */
+@Composable
+fun SecureFolderHint() {
+    val ctx = LocalContext.current
+    Hint("Secure Folder kendi ikonunu ayrıca saklar. UYGULA'dan sonra: Secure Folder → ⋮ → Özelleştir → Sıfırla → Kaydet. Verilerin silinmez, yalnızca ad ve ikon sıfırlanır.")
+    NOutlined("Secure Folder'ı aç", Modifier.fillMaxWidth()) { runCatching { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(SECURE_FOLDER)!!) } }
 }

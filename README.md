@@ -88,7 +88,8 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 - **Hepsine birden:** boyut, konum, döndürme, şekil, çerçeve, ikon ve plaka rengi, gradyan, efekt (kabartma, cam, gradyan, iki ton, film greni). Önizleme canlıdır.
 - **Tek tek:** ikona dokun; ayrı düzenle ya da başka paketten ikon seç. Kırmızı nokta: ayrı düzenlenmiş.
 - **Bütün uygulamalar** listededir: dosya seçici, WebUI, paket yükleyici gibi launcher'da görünmeyen sistem uygulamaları da. Filtre: Ana ekran · Sistem ve gizli · Pakette yok.
-- **Pakette olmayanlar otomatik uydurulur:** önce kurulu ikon paketlerine bakılır (Blaux varsa önce o), yoksa uygulamanın kendi ikonu çevrilir. Zemin ve çerçeveler atılır, dolu alanlar paketin kalınlığında çizgiye döner. **Uymayanları temaya uydur** (açık gelir) pakette olup renkli, çerçeveli ya da bembeyaz kalanları da çevirir; tek tek seçtiklerine dokunmaz.
+- **Pakette olmayanlar otomatik uydurulur:** önce kurulu ikon paketlerine bakılır (Blaux varsa önce o), yoksa uygulamanın kendi ikonu çevrilir. Zemin ve çerçeveler atılır, dolu alanlar paketin kalınlığında çizgiye döner. **Uymayanları temaya uydur** (açık gelir) pakette olup renkli, çerçeveli ya da bembeyaz kalanları da çevirir; seçtiğin ikonları değiştirmez.
+- **Boylar eşit:** bütün simgeler ortalanır ve göze aynı büyüklükte görünecek şekilde ölçeklenir. Elle boy ya da konum verdiğin ikon olduğu gibi kalır.
 - **Paket listesi** her paketten 7 ikon gösterir. Sağdaki çöp kutusu ya da **Seç → Eskileri seç → Seçilenleri sil** ile temizlenir.
 - **UYGULA** ikonları One UI'ın kendi okuduğu klasöre (`/data/overlays/themepark/icons`) yazar; ana ekran, son uygulamalar, bildirimler ve sistem ekranları LSPosed olmadan görür. Theme Park kurulu olmasa da çalışır: klasör yoksa A kurar.
 - Theme Park'ta yaptığın paketi düzenlersen sonucu Theme Park'a **"<ad> A"** adıyla da kaydedilir. Asıl paket değişmez, A'daki düzenleme kaldığı yerden sürer.

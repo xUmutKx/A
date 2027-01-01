@@ -59,9 +59,13 @@ private class EditApp(val pkg: String, val label: String, val item: PackItem?, v
 private fun renderApp(ctx: Context, app: EditApp, data: PackData, base: Design, own: Design?, swap: File?, size: Int = 192, fit: Boolean = false): Bitmap? = runCatching {
     // fit: pakette olup görünüme uymayan (renkli kalan) ikon, pakette yokmuş gibi temaya uydurulur
     val a = if (fit && swap == null && app.item != null && !data.fits(app.item)) EditApp(app.pkg, app.label, null, app.launcher) else app
-    if (swap != null) return BitmapFactory.decodeFile(swap.path)?.let { applyDesign(it, own ?: base, size) }
-    if (own == null && base == data.d0) a.item?.bitmap()?.let { return Bitmap.createScaledBitmap(it, size, size, true) } // dokunulmadı: paketteki haliyle
-    val l = (if (a.item != null) a.item.layers() else IconPacks.trayLayers(ctx, a.pkg, data))
+    // Boyları eşitle: elle konum, boy ya da efekt verilmiş ikona dokunma
+    val st = data.style?.takeIf { it.mono && fit && data.d0.fx == "none" && (own == null || own.copy(shape = "orig", plate = 0, plate2 = 0, rim = 0, depth = false) == Design(rimW = own.rimW, angle = own.angle, c1 = own.c1, c2 = own.c2, power = own.power, light = own.light, flat = own.flat)) }
+    val ready = if (st == null) null else if (swap != null) BitmapFactory.decodeFile(swap.path)?.takeIf { st.fits(it) } else a.item?.bitmap()
+    val even = ready?.let { st!!.resize(it, data.tray) }
+    if (swap != null && even == null) return BitmapFactory.decodeFile(swap.path)?.let { applyDesign(it, own ?: base, size) }
+    if (even == null && own == null && base == data.d0) a.item?.bitmap()?.let { return Bitmap.createScaledBitmap(it, size, size, true) } // dokunulmadı: paketteki haliyle
+    val l = even ?: (if (a.item != null) a.item.layers() else IconPacks.trayLayers(ctx, a.pkg, data))
         ?: return a.item?.bitmap()?.let { applyDesign(it, own ?: base, size) }
     val d = own ?: run {
         var x = base
@@ -171,7 +175,7 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
         }
     }
     one?.let { a ->
-        if (d != null && b != null) OneIcon(ctx, a, d, b, own[a.pkg], swaps[a.pkg], onDismiss = { one = null },
+        if (d != null && b != null) OneIcon(ctx, a, d, b, own[a.pkg], swaps[a.pkg], fit, onDismiss = { one = null },
             onSwap = { bmp -> File(editDir(ctx, pack.id).apply { mkdirs() }, a.pkg + ".png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }; swapVer++ },
             onReset = { swaps[a.pkg]?.delete(); swapVer++; own = own - a.pkg; one = null }) { n -> own = own + (a.pkg to n); one = null }
     }
@@ -179,7 +183,7 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
 
 /** Paketin içindeki tek ikon: kendi konumu, şekli, rengi, efekti ya da başka bir resim. */
 @Composable
-private fun OneIcon(ctx: Context, a: EditApp, data: PackData, base: Design, own: Design?, swap: File?, onDismiss: () -> Unit, onSwap: (Bitmap) -> Unit, onReset: () -> Unit, onSave: (Design) -> Unit) {
+private fun OneIcon(ctx: Context, a: EditApp, data: PackData, base: Design, own: Design?, swap: File?, fit: Boolean, onDismiss: () -> Unit, onSwap: (Bitmap) -> Unit, onReset: () -> Unit, onSave: (Design) -> Unit) {
     val first = remember(a) { mutableStateOf(own) }
     var design by remember(a) { mutableStateOf(own ?: base) }
     var pick by remember { mutableStateOf(false) }
@@ -189,7 +193,7 @@ private fun OneIcon(ctx: Context, a: EditApp, data: PackData, base: Design, own:
             if (base == data.d0) design = design.withFx(l).copy(tint = l.tint, shape = if (design.shape == "orig") l.shape else design.shape)
         }
     }
-    val img by produceState<Bitmap?>(null, design, swap, swap?.lastModified()) { withContext(Dispatchers.Default) { renderApp(ctx, a, data, base, design, swap) }?.let { value = it } }
+    val img by produceState<Bitmap?>(null, design, swap, swap?.lastModified()) { withContext(Dispatchers.Default) { renderApp(ctx, a, data, base, design, swap, 192, fit) }?.let { value = it } }
     AlertDialog(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, title = { Text(a.label, fontFamily = Mono, maxLines = 1) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -147,6 +147,20 @@ object LineIcon {
         return out
     }
 
+    /**
+     * Göze eşit büyüklük: kare daha iri, üçgen ve yassı şekil daha ufak göründüğünden kutu boyu yetmez; kapladığı alan da sayılır.
+     * Dönen: x, y, kenar (kare kırpma) ve hedef boyun çarpanı (daire = 1).
+     */
+    fun optical(alpha: IntArray, n: Int): FloatArray? {
+        val m = BooleanArray(alpha.size) { alpha[it] > 90 }; val b = box(m, n) ?: return null
+        val l = IntArray(n) { n }; val r = IntArray(n) { -1 }
+        for (i in m.indices) if (m[i]) { val x = i % n; val y = i / n; if (x < l[y]) l[y] = x; if (x > r[y]) r[y] = x }
+        var hull = 0; for (y in b.y0..b.y1) if (r[y] >= 0) hull += r[y] - l[y] + 1
+        val byArea = b.max * Math.sqrt(0.785 / hull).toFloat()
+        val s = b.max.toFloat()
+        return floatArrayOf(b.x0 + b.w / 2f - s / 2, b.y0 + b.h / 2f - s / 2, s, Math.sqrt(byArea.toDouble()).toFloat().coerceIn(0.88f, 1.15f))
+    }
+
     /** limit: beklenen çizgi kalınlığı (boyuta oranla). Çizginin iki katından kalın alanların payı; köşeli dış çerçeve varsa 1. */
     fun bulk(ink: BooleanArray, n: Int, limit: Float): Float {
         val b = box(ink, n) ?: return 0f; val d = dist(ink, n)

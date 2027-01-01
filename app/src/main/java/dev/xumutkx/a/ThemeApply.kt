@@ -207,7 +207,30 @@ class PackStyle(val mono: Boolean, val ink: Int, val bg: Int, val size: Float, v
     fun fits(b: Bitmap): Boolean {
         if (!mono) return true
         val s = statOf(b) ?: return false
-        return far(s.ink, ink) < 150 && (s.bg == 0) == (bg == 0) && far(s.bg, bg) < 120 && !(line && s.bulk > BULK)
+        return far(s.ink, ink) < 150 && (s.bg == 0) == (bg == 0) && far(s.bg, bg) < 120 && !(line && (s.bulk > BULK || s.size > 0.95f))
+    }
+
+    /** Simgeyi (saydam zeminli) paketin boyuna getirip ortalar. */
+    fun place(g: Bitmap, tray: Bitmap?): Layers? {
+        val n = g.width; val px = IntArray(n * n); g.getPixels(px, 0, n, 0, 0, n, n)
+        val o = LineIcon.optical(IntArray(px.size) { px[it] ushr 24 }, n) ?: return null
+        val side = o[2].toInt().coerceAtLeast(1); val c = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        Canvas(c).drawBitmap(g, -o[0], -o[1], Paint(Paint.FILTER_BITMAP_FLAG))
+        val k = (size * o[3]).coerceAtMost(0.95f)
+        return Layers(c, tray ?: this.tray, null, (1 - k) / 2, (1 - k) / 2, k)
+    }
+
+    /** Paketteki bitmiş ikonu simge ve zemine ayırıp aynı boya getirir. Zaten doğru boydaysa null: olduğu gibi kalsın. */
+    fun resize(b: Bitmap, tray: Bitmap?): Layers? {
+        val n = 192; val px = IntArray(n * n); (if (b.width == n && b.height == n) b else Bitmap.createScaledBitmap(b, n, n, true)).getPixels(px, 0, n, 0, 0, n, n)
+        val span = if (bg == 0) 1 else far(ink, bg).coerceAtLeast(1)
+        for (i in px.indices) { val p = px[i]; var a = p ushr 24
+            if (bg != 0) { val v = far(p, bg) * 255 / span; a = a * (if (v < 24) 0 else v.coerceAtMost(255)) / 255 }
+            px[i] = (a shl 24) or (ink and 0xFFFFFF) }
+        val o = LineIcon.optical(IntArray(px.size) { px[it] ushr 24 }, n) ?: return null
+        val now = o[2] / n; val want = (size * o[3]).coerceAtMost(0.95f); val c = n / 2f
+        if (Math.abs(now / want - 1f) < 0.04f && Math.abs(o[0] + o[2] / 2 - c) < 4 && Math.abs(o[1] + o[2] / 2 - c) < 4) return null
+        return place(Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888), tray)
     }
 
     companion object {

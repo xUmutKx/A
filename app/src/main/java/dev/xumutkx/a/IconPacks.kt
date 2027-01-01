@@ -408,7 +408,7 @@ object IconPacks {
     /** Pakette ikonu olmayan uygulama: kendi ikonu, paketin zemini üstünde. */
     fun trayLayers(ctx: Context, pkg: String, d: PackData): Layers? {
         d.style?.takeIf { it.mono }?.let { st ->
-            monoGlyph(ctx, pkg, st)?.let { g -> return Layers(g, d.tray ?: st.tray, null, (1 - st.size) / 2, (1 - st.size) / 2, st.size) }
+            monoGlyph(ctx, pkg, st)?.let { g -> st.place(g, d.tray)?.let { return it } }
         }
         val tray = d.tray ?: return appLayers(ctx, pkg)
         val k = if (d.scale < 1f) d.scale else 0.72f

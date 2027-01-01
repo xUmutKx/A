@@ -10,7 +10,7 @@ class BootReceiver : BroadcastReceiver() {
         if (!boot && i.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         QsGrid.init(c)
         val r = goAsync()
-        kotlin.concurrent.thread { runCatching { Root.execBlocking(QsGrid.cmd() + "; " + QsGrid.later(10, 20)) }; r.finish() }
+        kotlin.concurrent.thread { runCatching { Root.execBlocking(QsGrid.cmd() + "; " + QsGrid.later(10, 20)) }; if (!boot) runCatching { kotlinx.coroutines.runBlocking { IconSkip.once(c) } }; r.finish() }
         if (!boot) return
         if (CoreService.needed(c)) CoreService.start(c)
         RoutineStore.scheduleAll(c)

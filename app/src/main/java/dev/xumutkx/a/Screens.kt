@@ -541,6 +541,8 @@ fun RegiScreen() {
         }
     }
 
+    SettingsHomeCard()
+
     SideKeySection()
 
     Label(tr("Hareketler · tuşlar"))

@@ -104,7 +104,7 @@ echo geri-yuklendi
 
 /** Ekrandaki temalı ikonları A'ya al; böylece Samsung ikon paketi silinse de A hepsini uygular. */
 suspend fun captureIcons(ctx: Context): Int = withContext(Dispatchers.IO) {
-    val have = IconStore.list(ctx).keys
+    val have = IconStore.list(ctx).keys + IconSkip.get(ctx)
     var k = 0
     AppCache.load(ctx).forEach { a ->
         if (a.pkg !in have) runCatching { val d = ctx.packageManager.getApplicationIcon(a.pkg); if (!isDefaultIcon(ctx, d)) { IconStore.saveBitmap(ctx, a.pkg, d.toBitmap(192, 192), "none"); k++ } }

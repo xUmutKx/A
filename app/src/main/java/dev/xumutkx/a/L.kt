@@ -12,6 +12,18 @@ object L {
 fun tr(s: String): String = if (L.en) EN[s] ?: s else TR[s] ?: s
 
 private val EN: Map<String, String> = hashMapOf(
+    "Dokunulmayacak uygulamalar" to "Apps to leave alone",
+    "İşaretli uygulamaların ikonuna A dokunmaz, kendi ikonlarıyla kalırlar. Kapatınca uygulanır." to "A never touches the icons of ticked apps; they keep their own. Applied when you close this.",
+    "ikon" to "icons",
+    "Dokunulmayan" to "Left alone",
+    "Bu ikona dokunma" to "Leave this icon alone",
+    "Uygulama kendi ikonuyla kalır. UYGULA'ya basınca geçerli olur." to "The app keeps its own icon. Takes effect when you press APPLY.",
+    "Ayarlar menüsü" to "Settings menu",
+    "Ayarlar'ın ana sayfasındaki girişleri gizler. Google ve yapay zekâ girişleri baştan gizlidir. Yalnızca menüden kalkarlar, özellikler çalışmaya devam eder." to "Hides entries on the Settings home page. Google and AI entries are hidden from the start. They only leave the menu; the features keep working.",
+    "Girişleri listele" to "List entries",
+    "Listeyi yenile" to "Refresh list",
+    "Gereksizleri gizle" to "Hide unneeded ones",
+    "Liste alınamadı. LSPosed → A → kapsamda Ayarlar işaretli olmalı; A'yı güncellediysen telefonu yeniden başlat." to "Couldn't read the list. Settings must be ticked in LSPosed → A → scope; if you just updated A, reboot.",
     "Seç" to "Select",
     "Eskileri seç" to "Select old ones",
     "Seçilenleri sil" to "Delete selected",

@@ -95,6 +95,7 @@ fun ThemeInventory() {
     }
     fun changed() { overs = IconStore.list(ctx).keys; if (icons != null) loadIcons(); scope.launch { packs = IconPacks.list(ctx) } }
 
+    var skip by remember { mutableStateOf(false) }
     Label("Tema ve ikon paketim")
     NCard {
         val l = packs
@@ -102,6 +103,7 @@ fun ThemeInventory() {
         else if (l.isEmpty()) Hint("Kurulu tema ya da ikon paketi bulunamadı.")
         if (!l.isNullOrEmpty()) PackList(l, { open = it.id }) { IconPacks.forget(); changed() }
         NButton("Tüm uygulama ikonları", Modifier.fillMaxWidth()) { all = true }
+        NOutlined(tr("Dokunulmayacak uygulamalar") + " (${remember(skip) { IconSkip.get(ctx).count { runCatching { ctx.packageManager.getPackageInfo(it, 0) }.isSuccess } }})", Modifier.fillMaxWidth()) { skip = true }
         Hint("Launcher'da ikonu olmayan, son uygulamalarda ya da bildirimde çıkan uygulamalar dahil.")
         if (capMsg.isNotBlank() && icons == null) Text(capMsg, style = MonoStyle, color = NRed)
         NOutlined(if (icons == null) "İkonlarımın şu anki halini göster" else "Gizle", Modifier.fillMaxWidth()) {
@@ -115,7 +117,7 @@ fun ThemeInventory() {
                     capMsg = tr("Alınıyor…")
                     val n = withContext(Dispatchers.IO) {
                         var k = 0
-                        val have = IconStore.list(ctx).keys
+                        val have = IconStore.list(ctx).keys + IconSkip.get(ctx)
                         iconPkgs.forEach { p -> if (p !in have) runCatching {
                             val d = ctx.packageManager.getApplicationIcon(p)
                             if (!isDefaultIcon(ctx, d)) { IconStore.saveBitmap(ctx, p, d.toBitmap(192, 192), "none"); k++ } } }
@@ -137,6 +139,7 @@ fun ThemeInventory() {
             Grid(l, marks) { i -> iconPkgs.getOrNull(i)?.let { edit = it to (l[i].second ?: it) } }
         }
         if (all) AllAppIcons { all = false; changed() }
+        if (skip) SkipPicker { skip = false; changed() }
         open?.let { id -> packs?.firstOrNull { it.id == id }?.let { p -> PackEditor(p) { open = null; changed() } } }
         edit?.let { (p, n) -> IconEditDialog(p, n, { edit = null }, { changed() }) }
     }

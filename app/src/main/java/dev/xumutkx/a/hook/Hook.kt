@@ -260,6 +260,7 @@ class Hook : IXposedHookLoadPackage, de.robv.android.xposed.IXposedHookZygoteIni
     // ───────── Ayarlar ─────────
     private fun settings(cl: ClassLoader) {
         safe("icon_over") { IconHooks.install(cl, prefs) }
+        safe("set_home") { SettingsHomeHook.install(cl, prefs) }
         if (on("set_peak_refresh")) safe("set_peak_refresh") {
             XposedHelpers.findAndHookMethod("com.android.settings.development.ForcePeakRefreshRatePreferenceController", cl, "isAvailable",
                 XC_MethodReplacement.returnConstant(true))

@@ -54,7 +54,7 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 | **Sound** | Ses adımları, ekolayzır, bas, surround, mono, denge, multi sound, tuşla müzik |
 | **Camera** | Deklanşör sesi, HAL3, lens bilgisi, Samsung Kamera'nın gizli ayarları |
 | **QuickStar** | Durum çubuğu ikonlarını gizleme, saat yeri (sol / orta / sağ), saniye, tarih, pil yüzdesi, ağ hızı, hızlı panelde satır başına düğme sayısı |
-| **RegiStar** | Arkaya çift / üçlü dokunma, yan tuş, hareketler |
+| **RegiStar** | Arkaya çift / üçlü dokunma, yan tuş, hareketler, Ayarlar menüsünden giriş gizleme |
 | **Theme** | Theme Park paketlerini açıp düzenleme, sıfırdan ikon paketi, tek tek ikon düzenleme, launcher ikonu olmayan uygulamalar, animasyonlu ikon, overlay yöneticisi, yazı boyutu |
 | **Material You** | 10 stil, hazır ve kayıtlı temalar, 3 renk (RGB/HEX), her rengi tek tek değiştirme, simsiyah, canlı önizleme |
 | **Hex Themer** | Panel, ses, güç, kilit ekranı renkleri; hızlı panel ve sistem ikonları |
@@ -89,6 +89,7 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 - **Tek tek:** ikona dokun; ayrı düzenle ya da başka paketten ikon seç. Kırmızı nokta: ayrı düzenlenmiş.
 - **Bütün uygulamalar** listededir: dosya seçici, WebUI, paket yükleyici gibi launcher'da görünmeyen sistem uygulamaları da. Filtre: Ana ekran · Sistem ve gizli · Pakette yok.
 - **Pakette olmayanlar otomatik uydurulur:** önce kurulu ikon paketlerine bakılır (Blaux varsa önce o), yoksa uygulamanın kendi ikonu çevrilir. Zemin ve çerçeveler atılır, dolu alanlar paketin kalınlığında çizgiye döner. **Uymayanları temaya uydur** (açık gelir) pakette olup renkli, çerçeveli ya da bembeyaz kalanları da çevirir; seçtiğin ikonları değiştirmez.
+- **Dokunulmayacak uygulamalar:** listedekiler kendi ikonuyla kalır. Birden çok launcher ikonu olan uygulamalar içindir (sistem ikonu pakete göre verdiğinden hepsi aynı resme dönerdi). Pulse baştan listededir. Listeden ya da ikonun penceresinden değişir.
 - **Boylar eşit:** bütün simgeler ortalanır ve göze aynı büyüklükte görünecek şekilde ölçeklenir. Elle boy ya da konum verdiğin ikon olduğu gibi kalır.
 - **Paket listesi** her paketten 7 ikon gösterir. Sağdaki çöp kutusu ya da **Seç → Eskileri seç → Seçilenleri sil** ile temizlenir.
 - **UYGULA** ikonları One UI'ın kendi okuduğu klasöre (`/data/overlays/themepark/icons`) yazar; ana ekran, son uygulamalar, bildirimler ve sistem ekranları LSPosed olmadan görür. Theme Park kurulu olmasa da çalışır: klasör yoksa A kurar.
@@ -188,7 +189,8 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 | Güç menüsü (recovery, bootloader, download, hızlı yeniden başlat) | ✅ |
 | Hareketler (çift dokunma uyandır/kapat, kaldırınca uyandır, güç×2 kamera) | ✅ |
 | Yan tuş uzun/çift basma | ✅ `SemWindowManager` |
-| Force touch, ayarlar ana sayfa düzeni | 🔒 |
+| Ayarlar ana sayfasındaki girişleri gizleme (Google ve yapay zekâ dahil) | ✅ LSPosed |
+| Force touch, ayarlar girişlerini sıralama | 🔒 |
 
 ### Theme Park + Hex One Themer
 | Özellik | A |

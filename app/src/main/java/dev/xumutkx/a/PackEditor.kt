@@ -16,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -97,6 +99,7 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     var ver by remember { mutableIntStateOf(0) }
+    var skip by remember { mutableStateOf(IconSkip.get(ctx)) }
     val swaps = remember(swapVer) { editDir(ctx, pack.id).listFiles { f -> f.extension == "png" }.orEmpty().associateBy { it.nameWithoutExtension } }
 
     LaunchedEffect(ver) {
@@ -118,22 +121,23 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
     }
     val d = data; val b = base
     fun keep() = b?.let { writeEdit(ctx, pack.id, PackEdit(it, own, rest, fit)) }
-    val list = remember(apps, q, rest, swaps, show) { apps.orEmpty().filter { a -> (when (show) { "Ana ekran" -> a.launcher; "Sistem ve gizli" -> !a.launcher; "Secure Folder" -> a.secure; "Pakette yok" -> a.item == null; else -> true }) && (rest || a.item != null || a.pkg in swaps) && (q.isBlank() || a.label.contains(q, true) || a.pkg.contains(q, true)) } }
+    val list = remember(apps, q, rest, swaps, show, skip) { apps.orEmpty().filter { a -> (when (show) { "Ana ekran" -> a.launcher; "Sistem ve gizli" -> !a.launcher; "Secure Folder" -> a.secure; "Pakette yok" -> a.item == null; "Dokunulmayan" -> a.pkg in skip; else -> true }) && (rest || a.item != null || a.pkg in swaps || a.pkg in skip) && (q.isBlank() || a.label.contains(q, true) || a.pkg.contains(q, true)) } }
 
     FullDialog(pack.label, q, "Uygulama ara…", { q = it }, { keep(); onDismiss() }, { IconPacks.forget(); ver++ }) {
         if (d == null || b == null) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp), color = NRed, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest); return@FullDialog }
         if (d.items.isEmpty()) Hint("Bu pakette gösterilebilir ikon yok.")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (listOf("Tümü", "Ana ekran", "Sistem ve gizli", "Pakette yok") + if (apps.orEmpty().any { it.secure }) listOf("Secure Folder") else emptyList()).forEach { m -> Pill(m, show == m) { show = m } }
+            (listOf("Tümü", "Ana ekran", "Sistem ve gizli", "Pakette yok", "Dokunulmayan") + if (apps.orEmpty().any { it.secure }) listOf("Secure Folder") else emptyList()).forEach { m -> Pill(m, show == m) { show = m } }
         }
         if (show == "Secure Folder") Hint("Ana tarafta da kurulu olan uygulamanın ikonu iki tarafta aynıdır.")
         LazyVerticalGrid(GridCells.Adaptive(66.dp), Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
             items(list, key = { it.pkg }) { a ->
-                val img by produceState<Bitmap?>(null, a, b, own[a.pkg], swaps[a.pkg], fit) { withContext(Dispatchers.Default) { renderApp(ctx, a, d, b, own[a.pkg], swaps[a.pkg], 128, fit) }?.let { value = it } }
+                val img by produceState<Bitmap?>(null, a, b, own[a.pkg], swaps[a.pkg], fit, a.pkg in skip) { withContext(Dispatchers.Default) { if (a.pkg in skip) iconLayer(ctx, a.pkg, "orig") else renderApp(ctx, a, d, b, own[a.pkg], swaps[a.pkg], 128, fit) }?.let { value = it } }
                 Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { one = a }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(52.dp)) {
                         img?.let { i -> Image(remember(i) { i.asImageBitmap() }, a.label, Modifier.fillMaxSize()) }
-                        if (a.pkg in own || a.pkg in swaps) Box(Modifier.size(8.dp).align(Alignment.TopEnd).background(NRed, CircleShape))
+                        if (a.pkg in skip) Icon(Icons.Rounded.Block, tr("Dokunulmayan"), Modifier.size(16.dp).align(Alignment.TopEnd).background(MaterialTheme.colorScheme.background, CircleShape), tint = NRed)
+                        else if (a.pkg in own || a.pkg in swaps) Box(Modifier.size(8.dp).align(Alignment.TopEnd).background(NRed, CircleShape))
                     }
                     Text(a.label, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -155,12 +159,12 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
         if (!typing) NButton(if (busy) "…" else "UYGULA", Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             if (!busy) scope.launch {
                 busy = true; msg = tr("Uygulanıyor…"); keep(); LastDesign.d = b
-                val todo = apps.orEmpty().filter { rest || it.item != null || it.pkg in swaps }.associateBy { it.pkg }
+                val todo = apps.orEmpty().filter { it.pkg !in skip && (rest || it.item != null || it.pkg in swaps) }.associateBy { it.pkg }
                 val done = withContext(Dispatchers.Default) {
                     val k = java.util.concurrent.atomic.AtomicInteger()
                     IconStore.saveAll(ctx, todo.keys.toList()) { p -> val i = k.incrementAndGet(); if (i % 10 == 0) msg = tr("Hazırlanıyor") + " $i/${todo.size}"; renderApp(ctx, todo.getValue(p), d, b, own[p], swaps[p], 192, fit) }
                 }
-                msg = tr("Sisteme yazılıyor…")
+                msg = tr("Sisteme yazılıyor…"); withContext(Dispatchers.IO) { IconSkip.clean(ctx) }
                 val n = IconStore.refreshLauncher(ctx, true)
                 msg = if (n != null) tr("Uygulandı") + ": $n" else tr("Sisteme yazılamadı. İkonlar yalnızca LSPosed'da A açıksa görünür.")
                 android.widget.Toast.makeText(ctx.applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
@@ -176,6 +180,7 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
     }
     one?.let { a ->
         if (d != null && b != null) OneIcon(ctx, a, d, b, own[a.pkg], swaps[a.pkg], fit, onDismiss = { one = null },
+            skip = a.pkg in skip, onSkip = { on -> skip = if (on) skip + a.pkg else skip - a.pkg; IconSkip.set(ctx, skip) },
             onSwap = { bmp -> File(editDir(ctx, pack.id).apply { mkdirs() }, a.pkg + ".png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }; swapVer++ },
             onReset = { swaps[a.pkg]?.delete(); swapVer++; own = own - a.pkg; one = null }) { n -> own = own + (a.pkg to n); one = null }
     }
@@ -183,7 +188,7 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
 
 /** Paketin içindeki tek ikon: kendi konumu, şekli, rengi, efekti ya da başka bir resim. */
 @Composable
-private fun OneIcon(ctx: Context, a: EditApp, data: PackData, base: Design, own: Design?, swap: File?, fit: Boolean, onDismiss: () -> Unit, onSwap: (Bitmap) -> Unit, onReset: () -> Unit, onSave: (Design) -> Unit) {
+private fun OneIcon(ctx: Context, a: EditApp, data: PackData, base: Design, own: Design?, swap: File?, fit: Boolean, skip: Boolean, onSkip: (Boolean) -> Unit, onDismiss: () -> Unit, onSwap: (Bitmap) -> Unit, onReset: () -> Unit, onSave: (Design) -> Unit) {
     val first = remember(a) { mutableStateOf(own) }
     var design by remember(a) { mutableStateOf(own ?: base) }
     var pick by remember { mutableStateOf(false) }
@@ -193,7 +198,7 @@ private fun OneIcon(ctx: Context, a: EditApp, data: PackData, base: Design, own:
             if (base == data.d0) design = design.withFx(l).copy(tint = l.tint, shape = if (design.shape == "orig") l.shape else design.shape)
         }
     }
-    val img by produceState<Bitmap?>(null, design, swap, swap?.lastModified()) { withContext(Dispatchers.Default) { renderApp(ctx, a, data, base, design, swap, 192, fit) }?.let { value = it } }
+    val img by produceState<Bitmap?>(null, design, swap, swap?.lastModified(), skip) { withContext(Dispatchers.Default) { if (skip) iconLayer(ctx, a.pkg, "orig") else renderApp(ctx, a, data, base, design, swap, 192, fit) }?.let { value = it } }
     AlertDialog(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, title = { Text(a.label, fontFamily = Mono, maxLines = 1) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -203,13 +208,15 @@ private fun OneIcon(ctx: Context, a: EditApp, data: PackData, base: Design, own:
                         design = design.copy(x = (design.x + pan.x / side).coerceIn(-0.5f, 0.5f), y = (design.y + pan.y / side).coerceIn(-0.5f, 0.5f), scale = (design.scale * zoom).coerceIn(0.3f, 1.8f))
                     }
                 }, Alignment.Center) { img?.let { i -> Image(remember(i) { i.asImageBitmap() }, a.label, Modifier.size(96.dp)) } }
+                SwitchRow("Bu ikona dokunma", tr("Uygulama kendi ikonuyla kalır. UYGULA'ya basınca geçerli olur."), skip, Icons.Rounded.Block, onSkip)
+                if (skip) return@Column
                 if (a.pkg == SECURE_FOLDER) SecureFolderHint()
                 NOutlined("Başka ikon seç", Modifier.fillMaxWidth()) { pick = true }
                 DesignControls(design, base) { design = it }
                 if (own != null || swap != null) NOutlined("Pakete uydur", Modifier.fillMaxWidth()) { onReset() }
             }
         },
-        confirmButton = { TextButton({ onSave(design) }) { Text(tr("TAMAM"), color = NRed, fontFamily = Mono) } },
+        confirmButton = { TextButton({ if (skip) onDismiss() else onSave(design) }) { Text(tr("TAMAM"), color = NRed, fontFamily = Mono) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("VAZGEÇ"), color = MaterialTheme.colorScheme.onSurface, fontFamily = Mono) } })
     if (pick) PackPicker(a.pkg, a.label, onDismiss = { pick = false }) { b -> onSwap(b); pick = false }
 }

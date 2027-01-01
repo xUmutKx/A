@@ -27,7 +27,8 @@ object ThemeApply {
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
     // § = $ (Kotlin'de kaçışsız okunabilsin diye)
-    private fun script(stage: String) = """
+    // skip: A'nın dokunmayacağı uygulamalar; Theme Park'tan kalan ikonları da silinir, yedekte durur
+    private fun script(stage: String, skip: Collection<String> = emptyList()) = """
 D=$DIR; B=$BK; S=${q(stage)}
 [ -d /data/overlays ] || { echo NODIR; exit 0; }
 REF=§(ls §D/*.png 2>/dev/null | head -1)
@@ -50,6 +51,7 @@ else
 fi
 cd "§S"; ls | grep '[.]png§' > §B/changed; k=§(grep -c . §B/changed); cd /
 if [ "§k" != 0 ]; then cp -f "§S"/*.png §D/ || { echo NODIR; exit 0; }; fi
+for p in ${skip.filter { it.matches(Regex("[A-Za-z0-9_.]+")) }.joinToString(" ")}; do rm -f "§D/§p.png"; done
 if ls §D/*.png >/dev/null 2>&1; then
   chown §U §D/*.png; chmod §M §D/*.png; [ -n "§C" ] && [ "§C" != "?" ] && chcon "§C" §D/*.png 2>/dev/null
 fi
@@ -61,14 +63,15 @@ echo "OK §k"
     /** A'daki bütün ikon değişikliklerini sisteme yazar. Dönen: yazılan sayı; null ise bu One UI sürümü bu yolu desteklemiyor. */
     suspend fun push(ctx: Context): Int? = withContext(Dispatchers.IO) {
         val stage = File(ctx.cacheDir, "tpstage").apply { deleteRecursively(); mkdirs() }
-        IconStore.list(ctx).values.filter { !it.pkg.startsWith("res.") }.forEach { o ->
+        val skip = IconSkip.get(ctx)
+        IconStore.list(ctx).values.filter { !it.pkg.startsWith("res.") && it.pkg !in skip }.forEach { o ->
             runCatching {
                 val f = File(stage, o.pkg + ".png")
                 if (o.ext == "png") IconStore.bytes(ctx, o.pkg)?.let { f.writeBytes(it) }
                 else IconStore.preview(ctx, o.pkg)?.let { b -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
             }
         }
-        val r = Root.execBlocking(Root.global(script(stage.path)))
+        val r = Root.execBlocking(Root.global(script(stage.path, skip)))
         stage.deleteRecursively()
         r.out.lines().lastOrNull { it.startsWith("OK ") }?.drop(3)?.trim()?.toIntOrNull()
     }

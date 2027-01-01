@@ -104,6 +104,7 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
         scope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val a = anim; val f = frames; val b = base
+                if (!res) IconSkip.remove(ctx, pkg) // tek tek ikon verildi: artık dokunulabilir
                 if (a == null && !design.isDefault) LastDesign.d = design
                 when {
                     a != null -> IconStore.save(ctx, pkg, a, animExt, fx)

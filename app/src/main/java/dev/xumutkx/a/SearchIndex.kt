@@ -89,6 +89,7 @@ val SEARCH_INDEX: Map<String, String> = linkedMapOf(
     "AOD'de durum çubuğunu gizle" to "lsposed",
     "Adaptive pixel" to "camera",
     "Aksiyonlar" to "regi",
+    "Ayarlar menüsü" to "regi",
     "Always On Display (Samsung)" to "display",
     "Anamorphic lens correction" to "camera",
     "Animasyon" to "display",

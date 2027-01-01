@@ -44,7 +44,8 @@ object IconStore {
     fun saveAll(ctx: Context, pkgs: List<String>, render: (String) -> Bitmap?): Set<String> {
         val old = dir(ctx).listFiles().orEmpty().groupBy { it.nameWithoutExtension }
         val done = HashSet<String>()
-        pkgs.parallelStream().forEach { pkg ->
+        val skip = IconSkip.get(ctx)
+        pkgs.filter { it !in skip }.parallelStream().forEach { pkg ->
             val b = render(pkg) ?: return@forEach
             old[pkg]?.forEach { it.delete() }
             File(dir(ctx), "$pkg.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }

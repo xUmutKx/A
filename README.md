@@ -87,12 +87,15 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 
 - **Hepsine birden:** boyut, konum, döndürme, şekil, çerçeve, ikon ve plaka rengi, gradyan, efekt (kabartma, cam, gradyan, iki ton, film greni). Önizleme canlıdır.
 - **Tek tek:** ikona dokun; ayrı düzenle ya da başka paketten ikon seç. Kırmızı nokta: ayrı düzenlenmiş.
-- **Pakette olmayan uygulamalar** kendi ikonlarıyla, paketin zemini üstünde giydirilir; istersen kapat.
-- Düzenleme A'da saklanır, sonra kaldığın yerden sürer. Theme Park'taki asıl paket değişmez.
+- **Bütün uygulamalar** listededir: dosya seçici, WebUI, paket yükleyici gibi launcher'da görünmeyen sistem uygulamaları da. Filtre: Ana ekran · Sistem ve gizli · Pakette yok.
+- **Pakette olmayanlar otomatik uydurulur:** paket tek renkliyse (ör. siyah üstüne beyaz çizgi) ikon aynı renge, zemine ve boyuta çevrilir. **Uymayanları temaya uydur** pakette olup renkli kalanları da çevirir.
+- **UYGULA** ikonları One UI'ın kendi okuduğu klasöre (`/data/overlays/themepark/icons`) yazar; ana ekran, son uygulamalar, bildirimler ve sistem ekranları LSPosed olmadan görür. Theme Park'ta en az bir kez ikon paketi uygulanmış olmalı.
+- Theme Park'ta yaptığın paketi düzenlersen sonucu Theme Park'a **"<ad> A"** adıyla da kaydedilir. Asıl paket değişmez, A'daki düzenleme kaldığı yerden sürer.
+- Klasörün önceki hali `/sdcard/A/themepark` içine yedeklenir; ikon değişikliklerini sıfırlayınca geri yazılır.
 - Theme Park kuruluysa şekilleri (yıldız, bulut, kalp…) de listeye gelir.
 - **Tüm uygulama ikonları:** launcher'da ikonu olmayan, yalnızca son uygulamalarda ya da bildirimde görünen uygulamalar dahil.
 
-> Root, paketleri okumak için; LSPosed (kapsam: One UI Home, Sistem kullanıcı arayüzü, Ayarlar) ikonları göstermek için gerekir. Efektler A'nın kendi koduyla çizilir, düzenlediğin ikonlar Theme Park'takiyle birebir aynı olmayabilir.
+> Root gerekir. LSPosed yalnızca hareketli ikonlar, durum çubuğu ikonları ve Theme Park klasörü olmayan telefonlar için gerekir. Efektler A'nın kendi koduyla çizilir, düzenlediğin ikonlar Theme Park'takiyle birebir aynı olmayabilir.
 
 ## Kurulum
 
@@ -188,8 +191,9 @@ Good Lock, Display / Sound / Camera Assistant, QuickStar, RegiStar, Theme Park, 
 | Material You paleti (10 stil, ayrı modül) | ✅ One UI'da 🟡 |
 | Overlay yöneticisi (tüm RRO'ları aç/kapat) | ✅ |
 | Yazı boyutu, koyu/açık mod | ✅ |
-| Theme Park'ta yapılmış ikon paketlerini katmanlarıyla açıp düzenleme | ✅ root + LSPosed |
-| Sıfırdan ikon paketi, toplu ve tek tek düzenleme | ✅ root + LSPosed |
+| Theme Park'ta yapılmış ikon paketlerini katmanlarıyla açıp düzenleme | ✅ root |
+| Sıfırdan ikon paketi, toplu ve tek tek düzenleme | ✅ root |
+| Sistem uygulamaları dahil eksik ikonları temaya uydurma | ✅ root |
 | Tema APK'sı üretme (panel, klavye, Hex renk paketleri) | 🔒 Samsung Themes servisi |
 
 ### Home Up

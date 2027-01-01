@@ -39,7 +39,7 @@ private suspend fun repairAll(ctx: Context, step: (String) -> Unit): String {
     Root.exec(snapshotCmd("onarim-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())))
     step("Renkler ve ikonlar sıfırlanıyor")
     Root.exec("$MY_RESET; $HEX_RESET")
-    withContext(Dispatchers.IO) { IconStore.clearAll(ctx) }
+    withContext(Dispatchers.IO) { IconStore.clearAll(ctx) }; ThemeApply.push(ctx)
     step("Samsung modülleri geri kuruluyor")
     val r = Root.exec(RETIRE_RESTORE)
     step("Ekran yenileniyor")
@@ -63,7 +63,7 @@ fun RepairCard() {
         NOutlined("Yalnızca ikonları onar", Modifier.fillMaxWidth()) {
             if (!busy) scope.launch {
                 busy = true; out = tr("Uygulanıyor…")
-                withContext(Dispatchers.IO) { IconStore.clearAll(ctx) }
+                withContext(Dispatchers.IO) { IconStore.clearAll(ctx) }; ThemeApply.push(ctx)
                 Root.exec("$ICON_CACHE; $REFRESH_ONEUI")
                 val pack = Root.exec("settings get system current_sec_appicon_theme_package").out.trim()
                 out = tr("Bitti. Şimdi telefonu yeniden başlat.") + "\n" + tr("Sistemdeki ikon paketi") + ": " + pack.ifBlank { "-" }

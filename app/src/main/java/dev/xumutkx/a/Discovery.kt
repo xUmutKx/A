@@ -93,7 +93,7 @@ fun ThemeInventory() {
         iconPkgs = rows.map { it.third }
         icons = rows.map { it.first to it.second }
     }
-    fun changed() { overs = IconStore.list(ctx).keys; if (icons != null) loadIcons() }
+    fun changed() { overs = IconStore.list(ctx).keys; if (icons != null) loadIcons(); scope.launch { packs = IconPacks.list(ctx) } }
 
     Label("Tema ve ikon paketim")
     NCard {
@@ -130,12 +130,12 @@ fun ThemeInventory() {
                         k
                     }
                     changed()
-                    IconStore.refreshLauncher()
+                    IconStore.refreshLauncher(ctx)
                     capMsg = tr("A'ya alındı: ") + n + tr(" ikon. Samsung ikon paketini silsen de bunlar kalır.")
                 }
             }
             if (overs.isNotEmpty()) NOutlined(tr("A'nın tüm ikon değişikliklerini sıfırla") + " (${overs.size})", Modifier.fillMaxWidth()) {
-                IconStore.clearAll(ctx); changed(); scope.launch { IconStore.refreshLauncher() }
+                IconStore.clearAll(ctx); changed(); scope.launch { IconStore.refreshLauncher(ctx) }
             }
             if (capMsg.isNotBlank()) Text(capMsg, style = MonoStyle, color = NRed)
         }

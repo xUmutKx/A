@@ -34,6 +34,7 @@ object RootMain {
                 "call" -> call(args.drop(1))
                 "sem" -> sem(args.drop(1))
                 "key" -> key(args.drop(1))
+                "theme" -> theme()
                 else -> println("ERR\tunknown command")
             }
         } catch (t: Throwable) {
@@ -42,6 +43,16 @@ object RootMain {
         }
         System.out.flush()
         System.exit(0)
+    }
+
+    /** Yapılandırmadaki tema sayacını artırır: süreçler ikon önbelleğini boşaltır (Theme Park uygulayınca olan). */
+    private fun theme() {
+        val am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null)!!
+        val cur = am.javaClass.getMethod("getConfiguration").invoke(am) as android.content.res.Configuration
+        val f = android.content.res.Configuration::class.java.getField("themeSeq")
+        val next = android.content.res.Configuration().also { f.setInt(it, f.getInt(cur) + 1) } // boş yapılandırma: yalnızca sayaç değişir
+        am.javaClass.getMethod("updateConfiguration", android.content.res.Configuration::class.java).invoke(am, next)
+        println("themeSeq\ti\t${f.getInt(next)}")
     }
 
     // ── ContentProvider.call (istenirse başka paket adına) ──

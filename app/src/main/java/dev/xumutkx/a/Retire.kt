@@ -252,7 +252,7 @@ fun RetireCard() {
             val theme = "com.samsung.android.themedesigner" in pk
             if (!busy) scope.launch {
                 if (takeOver(pk)) run("Siliniyor", uninstallScript(pk)) {
-                    if (theme) IconStore.refreshLauncher()
+                    if (theme) IconStore.refreshLauncher(ctx)
                     Root.exec(REFRESH_ONEUI)
                 }
             }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -36,24 +37,26 @@ import java.io.File
  * Paket düzenlemesi: base bütün ikonlara, own tek tek düzenlenenlere. Değiştirilen resimler aynı klasörde <paket>.png.
  * Kaydedildiği için paket sonra kaldığı yerden yeniden düzenlenebilir; orijinal paket hiç değişmez.
  */
-private class PackEdit(val base: Design?, val own: Map<String, Design>, val rest: Boolean)
+private class PackEdit(val base: Design?, val own: Map<String, Design>, val rest: Boolean, val fit: Boolean)
 
 private fun editDir(ctx: Context, id: String) = File(ctx.filesDir, "packedit/" + id.map { if (it.isLetterOrDigit() || it == '.') it else '_' }.joinToString("") + "-" + Integer.toHexString(id.hashCode()))
 
 private fun readEdit(ctx: Context, id: String): PackEdit = runCatching {
     val o = JSONObject(File(editDir(ctx, id), "edit.json").readText()); val m = o.getJSONObject("own")
-    PackEdit(Design.decode(o.getString("base")), m.keys().asSequence().mapNotNull { k -> Design.decode(m.getString(k))?.let { k to it } }.toMap(), o.optBoolean("rest", true))
-}.getOrDefault(PackEdit(null, emptyMap(), true))
+    PackEdit(Design.decode(o.getString("base")), m.keys().asSequence().mapNotNull { k -> Design.decode(m.getString(k))?.let { k to it } }.toMap(), o.optBoolean("rest", true), o.optBoolean("fit"))
+}.getOrDefault(PackEdit(null, emptyMap(), true, false))
 
 private fun writeEdit(ctx: Context, id: String, e: PackEdit) {
     val d = editDir(ctx, id).apply { mkdirs() }
-    File(d, "edit.json").writeText(JSONObject().put("base", e.base?.encode() ?: "").put("rest", e.rest).put("own", JSONObject(e.own.mapValues { it.value.encode() })).toString())
+    File(d, "edit.json").writeText(JSONObject().put("base", e.base?.encode() ?: "").put("rest", e.rest).put("fit", e.fit).put("own", JSONObject(e.own.mapValues { it.value.encode() })).toString())
 }
 
-private class EditApp(val pkg: String, val label: String, val item: PackItem?)
+private class EditApp(val pkg: String, val label: String, val item: PackItem?, val launcher: Boolean)
 
 /** İkonun son hali. own: bu ikona özel düzenleme; yoksa paketin düzenlemesi, ikonun kayıtlı rengi/efekti korunarak. */
-private fun renderApp(ctx: Context, a: EditApp, data: PackData, base: Design, own: Design?, swap: File?, size: Int = 192): Bitmap? = runCatching {
+private fun renderApp(ctx: Context, app: EditApp, data: PackData, base: Design, own: Design?, swap: File?, size: Int = 192, fit: Boolean = false): Bitmap? = runCatching {
+    // fit: pakette olup görünüme uymayan (renkli kalan) ikon, pakette yokmuş gibi temaya uydurulur
+    val a = if (fit && swap == null && app.item?.bitmap()?.let { data.style?.fits(it) } == false) EditApp(app.pkg, app.label, null, app.launcher) else app
     if (swap != null) return BitmapFactory.decodeFile(swap.path)?.let { applyDesign(it, own ?: base, size) }
     if (own == null && base == data.d0) a.item?.bitmap()?.let { return Bitmap.createScaledBitmap(it, size, size, true) } // dokunulmadı: paketteki haliyle
     val l = (if (a.item != null) a.item.layers() else IconPacks.trayLayers(ctx, a.pkg, data))
@@ -77,6 +80,8 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
     var base by remember { mutableStateOf<Design?>(null) }
     var own by remember { mutableStateOf(start.own) }
     var rest by remember { mutableStateOf(start.rest) }
+    var fit by remember { mutableStateOf(start.fit) }
+    var show by remember { mutableStateOf("Tümü") }
     var swapVer by remember { mutableIntStateOf(0) }
     var data by remember { mutableStateOf<PackData?>(null) }
     var apps by remember { mutableStateOf<List<EditApp>?>(null) }
@@ -91,26 +96,31 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
     LaunchedEffect(ver) {
         apps = null; data = null
         val d = IconPacks.load(ctx, pack)
-        val l = AppCache.load(ctx)
-        val extra = d.items.filter { i -> i.pkgs.none { p -> l.any { it.pkg == p } } }.flatMap { i -> i.pkgs.map { it to i } }
-            .filter { (p, _) -> runCatching { ctx.packageManager.getApplicationInfo(p, 0) }.isSuccess }
-        apps = withContext(Dispatchers.Default) {
-            (l.map { EditApp(it.pkg, it.label, d.forPkg(it.pkg)) } + extra.map { (p, i) -> EditApp(p, i.label, i) }).distinctBy { it.pkg }
-                .sortedWith(compareByDescending<EditApp> { it.item != null }.thenBy { it.label.lowercase() })
+        apps = withContext(Dispatchers.IO) {
+            val pm = ctx.packageManager
+            val la = pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName }.toSet()
+            d.style
+            // ikonu olan her paket: dosya seçici, WebUI, yükleyici gibi launcher'da görünmeyenler de
+            pm.getInstalledApplications(0).filter { it.icon != 0 || it.packageName in la || d.forPkg(it.packageName) != null }
+                .map { EditApp(it.packageName, it.loadLabel(pm).toString(), d.forPkg(it.packageName), it.packageName in la) }
+                .sortedWith(compareByDescending<EditApp> { it.launcher }.thenByDescending { it.item != null }.thenBy { it.label.lowercase() })
         }
         if (base == null) base = start.base ?: d.d0
         data = d
     }
     val d = data; val b = base
-    fun keep() = b?.let { writeEdit(ctx, pack.id, PackEdit(it, own, rest)) }
-    val list = remember(apps, q, rest, swaps) { apps.orEmpty().filter { a -> (rest || a.item != null || a.pkg in swaps) && (q.isBlank() || a.label.contains(q, true) || a.pkg.contains(q, true)) } }
+    fun keep() = b?.let { writeEdit(ctx, pack.id, PackEdit(it, own, rest, fit)) }
+    val list = remember(apps, q, rest, swaps, show) { apps.orEmpty().filter { a -> (when (show) { "Ana ekran" -> a.launcher; "Sistem ve gizli" -> !a.launcher; "Pakette yok" -> a.item == null; else -> true }) && (rest || a.item != null || a.pkg in swaps) && (q.isBlank() || a.label.contains(q, true) || a.pkg.contains(q, true)) } }
 
     FullDialog(pack.label, q, "Uygulama ara…", { q = it }, { keep(); onDismiss() }, { IconPacks.forget(); ver++ }) {
         if (d == null || b == null) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp), color = NRed, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest); return@FullDialog }
         if (d.items.isEmpty()) Hint("Bu pakette gösterilebilir ikon yok.")
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Tümü", "Ana ekran", "Sistem ve gizli", "Pakette yok").forEach { m -> Pill(m, show == m) { show = m } }
+        }
         LazyVerticalGrid(GridCells.Adaptive(66.dp), Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
             items(list, key = { it.pkg }) { a ->
-                val img by produceState<Bitmap?>(null, a, b, own[a.pkg], swaps[a.pkg]) { withContext(Dispatchers.Default) { renderApp(ctx, a, d, b, own[a.pkg], swaps[a.pkg], 128) }?.let { value = it } }
+                val img by produceState<Bitmap?>(null, a, b, own[a.pkg], swaps[a.pkg], fit) { withContext(Dispatchers.Default) { renderApp(ctx, a, d, b, own[a.pkg], swaps[a.pkg], 128, fit) }?.let { value = it } }
                 Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { one = a }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(52.dp)) {
                         img?.let { i -> Image(remember(i) { i.asImageBitmap() }, a.label, Modifier.fillMaxSize()) }
@@ -126,6 +136,7 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
             DesignControls(b, d.d0) { base = it }
             PillRow {
                 Pill("Pakette olmayanlar da", rest) { rest = !rest }
+                Pill("Uymayanları temaya uydur", fit) { fit = !fit }
                 if (own.isNotEmpty() || swaps.isNotEmpty()) Pill("Tek tek düzenlenenleri sıfırla") { own = emptyMap(); swaps.values.forEach { it.delete() }; swapVer++ }
             }
         }
@@ -133,13 +144,21 @@ fun PackEditor(pack: PackInfo, onDismiss: () -> Unit) {
         NButton(if (busy) "…" else "UYGULA", Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             if (!busy) scope.launch {
                 busy = true; msg = tr("Uygulanıyor…"); keep(); LastDesign.d = b
-                val n = withContext(Dispatchers.Default) {
-                    val m = HashMap<String, Bitmap>()
-                    apps.orEmpty().filter { rest || it.item != null || it.pkg in swaps }.forEach { a -> renderApp(ctx, a, d, b, own[a.pkg], swaps[a.pkg])?.let { m[a.pkg] = it } }
-                    IconStore.saveAll(ctx, m); m.size
+                val todo = apps.orEmpty().filter { rest || it.item != null || it.pkg in swaps }.associateBy { it.pkg }
+                val done = withContext(Dispatchers.Default) {
+                    var k = 0
+                    IconStore.saveAll(ctx, todo.keys.toList()) { p -> k++; if (k % 10 == 0) msg = tr("Hazırlanıyor") + " $k/${todo.size}"; renderApp(ctx, todo.getValue(p), d, b, own[p], swaps[p], 192, fit) }
                 }
-                IconStore.refreshLauncher(); busy = false
-                msg = tr("Uygulandı") + ": $n" + if (HookState.anywhere(ctx)) "" else " · " + tr("Görünmesi için LSPosed'da A'yı aç.")
+                msg = tr("Theme Park'a kaydediliyor…")
+                val copy = ThemeApply.saveToThemePark(ctx, pack, done.filter { todo.getValue(it).launcher }.toSet())
+                if (copy == pack.label) editDir(ctx, pack.id).deleteRecursively() // kayıt artık bu halde; düzenleme iki kez binmesin
+                msg = tr("Sisteme yazılıyor…")
+                val n = IconStore.refreshLauncher(ctx, true); busy = false
+                IconPacks.forget()
+                msg = if (n != null) tr("Uygulandı") + ": $n" + (if (copy != null) " · Theme Park: $copy" else "")
+                    else tr("Theme Park'ın ikon klasörü yok. Theme Park'ta herhangi bir ikon paketini bir kez uygula, sonra burada tekrar UYGULA de.")
+                android.widget.Toast.makeText(ctx.applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                if (copy == pack.label) onDismiss()
             }
         }
     }

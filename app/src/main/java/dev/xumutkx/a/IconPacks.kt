@@ -42,6 +42,8 @@ class PackItem(val name: String, val pkgs: Set<String>, val label: String, priva
 class PackData(val items: List<PackItem>, val tray: Bitmap?, val scale: Float, val d0: Design = Design()) {
     private val byPkg by lazy { HashMap<String, PackItem>().also { m -> items.forEach { i -> i.pkgs.forEach { p -> m.putIfAbsent(p, i) } } } }
     fun forPkg(pkg: String): PackItem? = byPkg[pkg]
+    /** Arka planda çağır: ilk seferde birkaç ikonu çizip ölçer. */
+    val style: PackStyle? by lazy { PackStyle.of(items.filter { it.pkgs.isNotEmpty() }.take(40).mapNotNull { it.bitmap() }) }
 }
 
 object IconPacks {
@@ -351,12 +353,15 @@ object IconPacks {
 
     /** Pakette ikonu olmayan uygulama: kendi ikonu, paketin zemini üstünde. */
     fun trayLayers(ctx: Context, pkg: String, d: PackData): Layers? {
+        d.style?.takeIf { it.mono }?.let { st ->
+            monoGlyph(ctx, pkg, st.ink)?.let { g -> return Layers(g, d.tray ?: st.tray, null, (1 - st.size) / 2, (1 - st.size) / 2, st.size) }
+        }
         val tray = d.tray ?: return appLayers(ctx, pkg)
         val k = if (d.scale < 1f) d.scale else 0.72f
         return Layers(iconLayer(ctx, pkg, "fg") ?: iconLayer(ctx, pkg, "orig") ?: return null, tray, null, (1 - k) / 2, (1 - k) / 2, k, d.d0)
     }
 
-    fun onTray(ctx: Context, pkg: String, d: PackData): Bitmap? = if (d.tray == null) null else runCatching { trayLayers(ctx, pkg, d)?.let { renderLayers(it, it.d0) } }.getOrNull()
+    fun onTray(ctx: Context, pkg: String, d: PackData): Bitmap? = if (d.tray == null && d.style?.mono != true) null else runCatching { trayLayers(ctx, pkg, d)?.let { renderLayers(it, it.d0) } }.getOrNull()
 }
 
 /** Uygulamanın kendi ikonu, katmanlarıyla. Adaptif değilse tek parça. */

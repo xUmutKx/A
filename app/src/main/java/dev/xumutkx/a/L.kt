@@ -12,6 +12,13 @@ object L {
 fun tr(s: String): String = if (L.en) EN[s] ?: s else TR[s] ?: s
 
 private val EN: Map<String, String> = hashMapOf(
+    "Sistem ve gizli" to "System and hidden",
+    "Pakette yok" to "Not in pack",
+    "Uymayanları temaya uydur" to "Restyle icons that don't match",
+    "Hazırlanıyor" to "Preparing",
+    "Theme Park'a kaydediliyor…" to "Saving to Theme Park…",
+    "Sisteme yazılıyor…" to "Writing to the system…",
+    "Theme Park'ın ikon klasörü yok. Theme Park'ta herhangi bir ikon paketini bir kez uygula, sonra burada tekrar UYGULA de." to "Theme Park's icon folder is missing. Apply any icon pack once in Theme Park, then tap APPLY here again.",
     "Sistem ikonlarını sıfırla" to "Reset system icons",
     "A'nın tüm ikon değişikliklerini sıfırla" to "Reset all of A's icon changes",
     "Theme Park şekilleri" to "Theme Park shapes",

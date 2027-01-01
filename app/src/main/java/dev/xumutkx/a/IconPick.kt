@@ -112,7 +112,7 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
                     over != null -> IconStore.setEffect(ctx, pkg, fx)
                 }
             }
-            if (res) Root.exec(REFRESH_ONEUI) else IconStore.refreshLauncher()
+            if (res) Root.exec(REFRESH_ONEUI) else IconStore.refreshLauncher(ctx)
             busy = false; onChanged()
             if (close) onDismiss() else note = if (L.en) "Applied" else "Uygulandı"
         }
@@ -191,7 +191,7 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
                     PillRow { IconStore.EFFECTS.forEach { (k, n) -> Pill(n, fx == k) { fx = k } } }
                 }
                 if (over != null) NOutlined(tr("Orijinaline dön"), Modifier.fillMaxWidth()) {
-                    IconStore.clear(ctx, pkg); scope.launch { if (res) Root.exec(REFRESH_ONEUI) else IconStore.refreshLauncher() }; onChanged(); onDismiss()
+                    IconStore.clear(ctx, pkg); scope.launch { if (res) Root.exec(REFRESH_ONEUI) else IconStore.refreshLauncher(ctx) }; onChanged(); onDismiss()
                 }
                 if (note.isNotBlank()) Text(note, fontSize = 11.sp, color = NRed)
                 Text(tr(if (res) "Sistem ikonu SystemUI'da değişir; uygulayınca SystemUI yenilenir (kısa ekran kararması olabilir)."

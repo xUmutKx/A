@@ -41,15 +41,18 @@ object IconStore {
     }
 
     /** Toplu kayıt: liste ve damga bir kez yazılır. */
-    fun saveAll(ctx: Context, m: Map<String, Bitmap>) {
-        if (m.isEmpty()) return
+    fun saveAll(ctx: Context, pkgs: List<String>, render: (String) -> Bitmap?): Set<String> {
         val old = dir(ctx).listFiles().orEmpty().groupBy { it.nameWithoutExtension }
-        m.forEach { (pkg, b) ->
+        val done = HashSet<String>()
+        pkgs.forEach { pkg ->
+            val b = render(pkg) ?: return@forEach
             old[pkg]?.forEach { it.delete() }
             File(dir(ctx), "$pkg.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            done += pkg
         }
         val cur = list(ctx)
-        write(ctx, cur + m.keys.associateWith { Over(it, cur[it]?.effect ?: "none", "png") })
+        write(ctx, cur + done.associateWith { Over(it, cur[it]?.effect ?: "none", "png") })
+        return done
     }
 
     fun setEffect(ctx: Context, pkg: String, effect: String) {
@@ -89,8 +92,8 @@ object IconStore {
     /** A'nın bu uygulamaya verdiği ikon (hareketliyse ilk karesi); değiştirilmemişse null. */
     fun preview(ctx: Context, pkg: String): Bitmap? = bytes(ctx, pkg)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) ?: decodeFrames(it).firstOrNull() }
 
-    /** Launcher yeniden başlar; yeni ikonlar yüklenir. */
-    suspend fun refreshLauncher() { Root.exec("am force-stop com.sec.android.app.launcher; true") }
+    /** İkonları sisteme yazar ve yenilenmelerini sağlar. all: SystemUI ve Ayarlar da yeniden başlar. Dönen: ThemeApply.push. */
+    suspend fun refreshLauncher(ctx: Context, all: Boolean = false): Int? { val n = ThemeApply.push(ctx); ThemeApply.refresh(all); return n }
 }
 
 /** LSPosed hook'unun (launcher / SystemUI süreci) ikon dosyalarını okuduğu salt-okunur sağlayıcı. */

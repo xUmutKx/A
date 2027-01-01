@@ -12,6 +12,18 @@ object L {
 fun tr(s: String): String = if (L.en) EN[s] ?: s else TR[s] ?: s
 
 private val EN: Map<String, String> = hashMapOf(
+    "Seç" to "Select",
+    "Eskileri seç" to "Select old ones",
+    "Seçilenleri sil" to "Delete selected",
+    "Uygulanan" to "Applied",
+    "Theme Park paketin" to "Your Theme Park pack",
+    "Theme Park · uygulanan ikonlar" to "Theme Park · applied icons",
+    "Silinmiş paketin yedeği" to "Backup of a removed pack",
+    "Galaxy Themes paketi" to "Galaxy Themes pack",
+    "Sil" to "Delete",
+    "Paket silinsin mi?" to "Delete this pack?",
+    "Paketler silinsin mi?" to "Delete these packs?",
+    "Theme Park'taki kayıt ve A'daki yedeği kalıcı silinir, launcher paketleri kaldırılır. Ekrandaki ikonların değişmez." to "The Theme Park save and its backup in A are deleted for good, and launcher packs are uninstalled. The icons on your screen stay as they are.",
     "Theme Park yedeği" to "Theme Park backup",
     "Silinmiş paketin yedeği · düzenle" to "Backup of the removed pack · edit",
     "Ana tarafta da kurulu olan uygulamanın ikonu iki tarafta aynıdır." to "An app that is also installed on the main side shares one icon on both sides.",

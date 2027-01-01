@@ -51,6 +51,7 @@ internal fun FullDialog(title: String, q: String, hint: String, onQ: (String) ->
         val view = LocalView.current; val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
         SideEffect {
             (view.parent as? DialogWindowProvider)?.window?.let { w ->
+                @Suppress("DEPRECATION") w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
                 w.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
                     w.attributes = w.attributes.apply { fitInsetsTypes = 0; layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }

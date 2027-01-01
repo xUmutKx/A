@@ -44,11 +44,11 @@ object IconStore {
     fun saveAll(ctx: Context, pkgs: List<String>, render: (String) -> Bitmap?): Set<String> {
         val old = dir(ctx).listFiles().orEmpty().groupBy { it.nameWithoutExtension }
         val done = HashSet<String>()
-        pkgs.forEach { pkg ->
+        pkgs.parallelStream().forEach { pkg ->
             val b = render(pkg) ?: return@forEach
             old[pkg]?.forEach { it.delete() }
             File(dir(ctx), "$pkg.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            done += pkg
+            synchronized(done) { done += pkg }
         }
         val cur = list(ctx)
         write(ctx, cur + done.associateWith { Over(it, cur[it]?.effect ?: "none", "png") })

@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,18 +45,15 @@ else
     rm -rf $BK/icons; mkdir -p $BK/icons && cp §D/*.png §B/icons/ || { echo NOBACKUP; exit 0; }
     : > §B/changed; touch §B/ok
   else
-    while read -r n; do [ -n "§n" ] || continue
-      if [ -f "§B/icons/§n" ]; then cat "§B/icons/§n" > "§D/§n"; else rm -f "§D/§n"; fi
-    done < §B/changed
+    (cd §D && xargs rm -f < §B/changed); ls §B/icons/*.png >/dev/null 2>&1 && cp -fp §B/icons/*.png §D/
   fi
 fi
-: > §B/changed; k=0
-for f in "§S"/*.png; do [ -f "§f" ] || continue; n=§{f##*/}
-  echo "§n" >> §B/changed
-  cat "§f" > "§D/§n" || continue
-  chown §U "§D/§n"; chmod §M "§D/§n"; [ -n "§C" ] && [ "§C" != "?" ] && chcon "§C" "§D/§n" 2>/dev/null
-  k=§((k+1))
-done
+cd "§S"; ls | grep '[.]png§' > §B/changed; k=§(grep -c . §B/changed); cd /
+if [ "§k" != 0 ]; then cp -f "§S"/*.png §D/ || { echo NODIR; exit 0; }; fi
+if ls §D/*.png >/dev/null 2>&1; then
+  chown §U §D/*.png; chmod §M §D/*.png; [ -n "§C" ] && [ "§C" != "?" ] && chcon "§C" §D/*.png 2>/dev/null
+fi
+touch §B/ok
 [ §k = 0 ] && rmdir §D 2>/dev/null
 echo "OK §k"
 """.trim().replace('§', '$')
@@ -99,9 +97,11 @@ echo "OK §k"
                     z.entries().asSequence().filter { !it.isDirectory && it.name != json.name && it.name.substringAfterLast('/') !in files.values }.forEach { e ->
                         o.putNextEntry(java.util.zip.ZipEntry(e.name)); z.getInputStream(e).use { it.copyTo(o) }; o.closeEntry()
                     }
-                    files.forEach { (pkg, f) ->
-                        val b = IconStore.preview(ctx, pkg) ?: return@forEach
-                        o.putNextEntry(java.util.zip.ZipEntry("theme_appicon/temp/$f")); Bitmap.createScaledBitmap(b, 384, 384, true).compress(Bitmap.CompressFormat.PNG, 100, o); o.closeEntry()
+                    files.entries.chunked(16).forEach { part ->
+                        part.parallelStream().map { (pkg, f) ->
+                            val b = IconStore.preview(ctx, pkg)
+                            f to (if (b == null) null else java.io.ByteArrayOutputStream().also { Bitmap.createScaledBitmap(b, 384, 384, true).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray())
+                        }.toArray().forEach { x -> val (f, d) = x as Pair<*, *>; if (d != null) { o.putNextEntry(java.util.zip.ZipEntry("theme_appicon/temp/$f")); o.write(d as ByteArray); o.closeEntry() } }
                     }
                 }
                 thumb = File(out, "thumb.jpg").also { f -> f.outputStream().use { collage(ctx, files.keys.take(20)).compress(Bitmap.CompressFormat.JPEG, 90, it) } }
@@ -149,6 +149,25 @@ chown -R ${'$'}U "${'$'}N"; chmod -R u+rwX "${'$'}N"; restorecon -R "${'$'}N" 2>
         return root.toString() to files
     }
 
+    private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val lock = kotlinx.coroutines.sync.Mutex()
+    /** Theme Park kaydı uzun sürer: uygulama beklemesin diye arkada. */
+    fun saveLater(ctx: Context, pack: PackInfo, pkgs: Set<String>, done: (String?) -> Unit) { bg.launch { lock.lock(); try { done(saveToThemePark(ctx, pack, pkgs)) } finally { lock.unlock() } } }
+
+    /** Seçilen Theme Park kayıtlarını, A'daki yedekleriyle birlikte kalıcı olarak siler. */
+    suspend fun deletePacks(ctx: Context, packs: List<PackInfo>) = withContext(Dispatchers.IO) {
+        val c = StringBuilder("am force-stop $TP; ")
+        packs.forEach { p ->
+            when {
+                p.kind == PackInfo.Kind.SAVED && p.label.isNotBlank() && '/' !in p.label && p.label != "." && p.label != ".." -> IconPacks.SAVED_DIRS.forEach { d -> c.append("rm -rf ").append(q("$d/${p.label}")).append("; ") }
+                p.id == "@tplast" -> c.append("rm -rf $BK/last; ")
+                p.kind == PackInfo.Kind.LAUNCHER && p.id.matches(Regex("[A-Za-z0-9_.]+")) -> c.append("pm uninstall ${p.id}; ")
+            }
+            dropEdit(ctx, p.id)
+        }
+        Root.execBlocking(Root.global(c.append("true").toString())); IconPacks.forget()
+    }
+
     private fun collage(ctx: Context, pkgs: List<String>): Bitmap {
         val c = 120; val out = Bitmap.createBitmap(4 * c, 5 * c, Bitmap.Config.ARGB_8888); val cv = Canvas(out); cv.drawColor(0xFF202024.toInt())
         pkgs.forEachIndexed { i, p -> IconStore.preview(ctx, p)?.let { b -> val x = i % 4 * c + 15f; val y = i / 4 * c + 15f; cv.drawBitmap(b, null, RectF(x, y, x + 90, y + 90), Paint(Paint.FILTER_BITMAP_FLAG)) } }
@@ -158,8 +177,8 @@ chown -R ${'$'}U "${'$'}N"; chmod -R u+rwX "${'$'}N"; restorecon -R "${'$'}N" 2>
 
 // ───────────────────────── TEMAYA UYDURMA ─────────────────────────
 
-/** Bir ikonun ölçüsü: bg zemin rengi (0: saydam), ink simge rengi, size simgenin ikona oranı. */
-internal class IconStat(val bg: Int, val ink: Int, val size: Float)
+/** Bir ikonun ölçüsü: bg zemin rengi (0: saydam), ink simge rengi, size simgenin ikona oranı, fill doluluğu, stroke çizgi kalınlığı. */
+internal class IconStat(val bg: Int, val ink: Int, val size: Float, val fill: Float, val stroke: Float, val bulk: Float)
 
 private fun far(a: Int, b: Int) = Math.abs((a shr 16 and 255) - (b shr 16 and 255)) + Math.abs((a shr 8 and 255) - (b shr 8 and 255)) + Math.abs((a and 255) - (b and 255))
 
@@ -178,31 +197,22 @@ internal fun iconStat(px: IntArray, n: Int): IconStat? {
     val ink = modeColor(px) { mark(it) } ?: return null
     var x0 = n; var x1 = -1; var y0 = n; var y1 = -1
     for (i in px.indices) if (mark(i)) { val x = i % n; val y = i / n; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
-    return IconStat(bg, ink, maxOf(x1 - x0, y1 - y0) / n.toFloat())
+    val marks = BooleanArray(px.size) { mark(it) }; val (fill, stroke) = LineIcon.measure(marks, n) ?: return null
+    return IconStat(bg, ink, maxOf(x1 - x0, y1 - y0) / n.toFloat(), fill, stroke, LineIcon.bulk(marks, n, 0.08f))
 }
 
-/** İkonu tek renkli simgeye indirir: zeminden ne kadar farklıysa o kadar görünür. Dönen: piksel saydamlıkları. */
-internal fun glyphAlpha(px: IntArray, n: Int): IntArray {
-    val solid = px.count { it ushr 24 > 200 }
-    val out = IntArray(px.size)
-    fun ring(i: Int): Boolean { val dx = i % n - n / 2f; val dy = i / n - n / 2f; val r = Math.sqrt((dx * dx + dy * dy).toDouble()) / n; return r in 0.36..0.47 && px[i] ushr 24 > 200 }
-    val bg = if (solid > px.size * 0.7f) modeColor(px, ::ring) else null
-    if (bg != null) for (i in px.indices) out[i] = ((far(px[i], bg) - 50) * 255 / 130).coerceIn(0, 255) * (px[i] ushr 24) / 255
-    // zemini olmayan ya da zeminden ayrılmayan ikon: gövde dolu, içindeki farklı renkler yarı saydam
-    if (bg == null || out.count { it > 128 } < px.size / 100) {
-        val body = modeColor(px) { px[it] ushr 24 > 200 }
-        for (i in px.indices) out[i] = (px[i] ushr 24) * (if (body != null && far(px[i], body) > 200) 90 else 255) / 255
+/** Paketin ortak görünümü. mono: bütün simgeler aynı renkte; o zaman eksik ikonlar da o renge çevrilir. line: simgeler çizgi, dolu değil. */
+class PackStyle(val mono: Boolean, val ink: Int, val bg: Int, val size: Float, val tray: Bitmap?, val line: Boolean = false, val stroke: Float = 0.065f) {
+    /** Paketteki ikon bu görünüme uyuyor mu? Renkli, çerçeveli ya da çizgi paketinde kocaman beyaz kalan ikon uymaz. */
+    fun fits(b: Bitmap): Boolean {
+        if (!mono) return true
+        val s = statOf(b) ?: return false
+        return far(s.ink, ink) < 150 && (s.bg == 0) == (bg == 0) && far(s.bg, bg) < 120 && !(line && s.bulk > BULK)
     }
-    return out
-}
-
-/** Paketin ortak görünümü. mono: bütün simgeler aynı renkte; o zaman eksik ikonlar da o renge çevrilir. */
-class PackStyle(val mono: Boolean, val ink: Int, val bg: Int, val size: Float, val tray: Bitmap?) {
-    /** Paketteki ikon bu görünüme uyuyor mu? */
-    fun fits(b: Bitmap): Boolean { if (!mono) return true; val s = statOf(b) ?: return false; return far(s.ink, ink) < 150 && ((s.bg == 0) == (bg == 0) && far(s.bg, bg) < 120) }
 
     companion object {
-        private const val N = 96
+        private const val N = 144
+        private const val BULK = 0.19f
         private fun pixels(b: Bitmap) = IntArray(N * N).also { Bitmap.createScaledBitmap(b, N, N, true).getPixels(it, 0, N, 0, 0, N, N) }
         private fun statOf(b: Bitmap) = iconStat(pixels(b), N)
 
@@ -212,28 +222,43 @@ class PackStyle(val mono: Boolean, val ink: Int, val bg: Int, val size: Float, v
             val ink = l.maxByOrNull { a -> l.count { far(it.first.ink, a.first.ink) < 90 } }!!.first.ink
             val bg = l.maxByOrNull { a -> l.count { (it.first.bg == 0) == (a.first.bg == 0) && far(it.first.bg, a.first.bg) < 90 } }!!.first.bg
             val same = l.filter { far(it.first.ink, ink) < 90 && (it.first.bg == 0) == (bg == 0) && far(it.first.bg, bg) < 90 }
-            if (same.size < l.size * 0.6f) return PackStyle(false, ink, bg, 0.5f, null)
-            val size = same.map { it.first.size }.sorted().let { it[it.size / 2] }.coerceIn(0.3f, 0.95f)
+            if (same.size < l.size * 0.5f) return PackStyle(false, ink, bg, 0.5f, null)
+            fun mid(f: (IconStat) -> Float) = same.map { f(it.first) }.sorted().let { it[it.size / 2] }
+            val stroke = mid { it.stroke }.coerceIn(0.03f, 0.14f); val line = mid { it.stroke } < 0.15f
             // zemin: pakete uyan bir ikonun şekli, paketin zemin rengiyle
             val tray = if (bg == 0) null else Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also {
                 Canvas(it).drawBitmap(same[0].second, null, Rect(0, 0, 192, 192), Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = android.graphics.PorterDuffColorFilter(bg, android.graphics.PorterDuff.Mode.SRC_IN) })
             }
-            return PackStyle(true, ink, bg, size, tray)
+            return PackStyle(true, ink, bg, mid { it.size }.coerceIn(0.3f, 0.95f), tray, line, stroke)
         }
     }
 }
 
-/** Uygulamanın tek renkli simgesi, kenar boşluğu kırpılmış. */
-fun monoGlyph(ctx: Context, pkg: String, ink: Int): Bitmap? = runCatching {
-    val n = 192; val px = IntArray(n * n)
-    val a = iconLayer(ctx, pkg, "mono")?.let { it.getPixels(px, 0, n, 0, 0, n, n); IntArray(px.size) { i -> px[i] ushr 24 } }?.takeIf { m -> m.count { it > 128 } in 200..n * n * 3 / 4 }
-        ?: (iconLayer(ctx, pkg, "orig") ?: return null).let { it.getPixels(px, 0, n, 0, 0, n, n); glyphAlpha(px, n) }
+/**
+ * Uygulamanın pakete uydurulmuş simgesi, kenar boşluğu kırpılmış. Kaynak: önce kurulu ikon paketlerindeki ikonu (Blaux varsa o),
+ * yoksa uygulamanın kendi ikonu. Sonuç diskte saklanır; ikinci açılışta yeniden hesaplanmaz.
+ */
+fun monoGlyph(ctx: Context, pkg: String, st: PackStyle): Bitmap? = runCatching {
+    val donor = IconPacks.donor(pkg)
+    val time = (runCatching { ctx.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }.getOrNull() ?: SecureFolder.info(pkg)?.sourceDir?.hashCode() ?: 0)
+    val key = listOf(pkg, time, donor?.first, st.ink, st.line, (st.stroke * 200).toInt(), GLYPH_VER).joinToString("|")
+    val f = java.io.File(java.io.File(ctx.cacheDir, "glyph").apply { mkdirs() }, pkg + "-" + Integer.toHexString(key.hashCode()) + ".png")
+    if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path)?.let { return it }
+    val n = 384; val px = IntArray(n * n)
+    fun read(b: Bitmap) { (if (b.width == n && b.height == n) b else Bitmap.createScaledBitmap(b, n, n, true)).getPixels(px, 0, n, 0, 0, n, n) }
+    fun make(): IntArray? = LineIcon.of(px, n, st.stroke, st.line)?.takeIf { a -> a.count { it > 128 } > n * n / 250 }
+    val a = donor?.second?.let { read(it); make() }
+        // ön katman tek başına yeterliyse zemini hiç karıştırma
+        ?: iconLayer(ctx, pkg, "fg", n)?.let { read(it); if (px.count { p -> p ushr 24 > 140 } in n * n / 60..n * n * 65 / 100) make() else null }
+        ?: iconLayer(ctx, pkg, "orig", n)?.let { read(it); make() } ?: return null
     var x0 = n; var x1 = -1; var y0 = n; var y1 = -1
     for (i in a.indices) if (a[i] > 90) { val x = i % n; val y = i / n; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
     if (x1 < x0) return null
-    val full = Bitmap.createBitmap(IntArray(a.size) { (a[it] shl 24) or (ink and 0xFFFFFF) }, n, n, Bitmap.Config.ARGB_8888)
-    val w = x1 - x0 + 1; val h = y1 - y0 + 1; val k = n.toFloat() / maxOf(w, h); val dw = w * k; val dh = h * k
-    Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).also {
-        Canvas(it).drawBitmap(full, Rect(x0, y0, x1 + 1, y1 + 1), RectF((n - dw) / 2, (n - dh) / 2, (n + dw) / 2, (n + dh) / 2), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+    val full = Bitmap.createBitmap(IntArray(a.size) { (a[it] shl 24) or (st.ink and 0xFFFFFF) }, n, n, Bitmap.Config.ARGB_8888)
+    val o = 192; val w = x1 - x0 + 1; val h = y1 - y0 + 1; val k = o.toFloat() / maxOf(w, h); val dw = w * k; val dh = h * k
+    Bitmap.createBitmap(o, o, Bitmap.Config.ARGB_8888).also { b ->
+        Canvas(b).drawBitmap(full, Rect(x0, y0, x1 + 1, y1 + 1), RectF((o - dw) / 2, (o - dh) / 2, (o + dw) / 2, (o + dh) / 2), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        runCatching { val t = java.io.File(f.path + ".tmp" + Thread.currentThread().id); t.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; t.renameTo(f) }
     }
 }.getOrNull()
+private const val GLYPH_VER = 1

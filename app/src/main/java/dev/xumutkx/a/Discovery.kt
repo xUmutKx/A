@@ -100,15 +100,7 @@ fun ThemeInventory() {
         val l = packs
         if (l == null) Hint("Kontrol ediliyor…")
         else if (l.isEmpty()) Hint("Kurulu tema ya da ikon paketi bulunamadı.")
-        l?.forEach { p ->
-            SettingRow(p.label, when (p.kind) {
-                PackInfo.Kind.SAVED -> if (p.active) "Theme Park paketin · uygulanan · düzenle" else "Theme Park paketin · düzenle"
-                PackInfo.Kind.FILES -> if (!p.active) "Silinmiş paketin yedeği · düzenle" else "Theme Park · uygulanan ikonlar · düzenle"
-                PackInfo.Kind.OWN -> "Theme Park'taki gibi sıfırdan paket yap"
-                PackInfo.Kind.LAUNCHER -> "Launcher ikon paketi · düzenle"
-                else -> if (p.active) "Aktif ikon paketi · düzenle" else "Galaxy Themes paketi · düzenle" },
-                if (p.active) Icons.Rounded.CheckCircle else Icons.Rounded.Palette, onClick = { open = p.id })
-        }
+        if (!l.isNullOrEmpty()) PackList(l, { open = it.id }) { IconPacks.forget(); changed() }
         NButton("Tüm uygulama ikonları", Modifier.fillMaxWidth()) { all = true }
         Hint("Launcher'da ikonu olmayan, son uygulamalarda ya da bildirimde çıkan uygulamalar dahil.")
         if (capMsg.isNotBlank() && icons == null) Text(capMsg, style = MonoStyle, color = NRed)
